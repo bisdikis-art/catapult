@@ -126,9 +126,44 @@ dialog input{width:100%;font-size:20px;padding:12px;border-radius:10px;border:1p
 #qrSvg{flex:0 1 min(420px,80vw);aspect-ratio:1}#qrSvg svg{width:100%;height:auto;display:block}
 .qrTxt{flex:1 1 320px}.qrTxt h2{font-size:40px;margin-bottom:8px}.qrTxt ol{font-size:19px;padding-inline-start:22px}.qrTxt li{margin:6px 0}.qrTxt .note{color:#55627a;overflow-wrap:anywhere}
 body.present main{display:none}body.present #banner{display:none}body.present #arenaWrap{height:calc(100dvh - var(--hh,60px))}
-@media(min-width:900px){body.pilot #arenaWrap{position:fixed;left:0;top:var(--top,110px);bottom:0;width:56vw;height:auto;z-index:5}
- body.pilot main{margin-inline-start:56vw;max-width:none;padding:14px}body.pilot .grid.two{grid-template-columns:minmax(0,1fr)}body.pilot #foil{height:300px}}
-@media(min-width:600px) and (max-width:899px){body.pilot #arenaWrap{position:sticky;top:var(--top,110px);z-index:6;height:40vh}}
+/* compact header */
+header{padding:6px 12px;gap:6px 8px}header h1{font-size:21px}header h1 small{font-size:12px}
+header button{min-height:34px;padding:4px 10px;font-size:14px;border-radius:8px}
+.chip{padding:3px 10px;font-size:14px}.chip b{font-size:18px}
+#banner{padding:6px 12px;font-size:14px}#banner span{flex-basis:200px}
+/* student screen: everything on one screen, no page scroll */
+.pv{display:grid;gap:8px 14px;padding:10px 12px;grid-template:"foil foil" minmax(150px,1fr) "ctl side" auto "stats stats" auto "act act" auto/minmax(0,1.1fr) minmax(0,1fr)}
+.pv #foil{grid-area:foil;width:100%;height:100%;min-height:150px}
+.pvCtl{grid-area:ctl}.pvSide{grid-area:side;display:flex;flex-direction:column;gap:6px}
+.pv .stats{grid-area:stats;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0}
+.pvAct{grid-area:act}
+.pv .presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}
+.pv .presets button{min-height:40px;padding:4px 8px}.pv .presets button b{font-size:16px}.pv .presets button small{font-size:11.5px;display:block;line-height:1.15}
+.hint{font-size:13px;line-height:1.35;color:var(--mute);margin:0}
+.pv .sub{margin:0;font-size:13px;line-height:1.3}
+.pv .ctl{margin:0;gap:0 8px;line-height:1.15}.pv .ctl label{font-size:14px}.pv .ctl output{font-size:17px;line-height:1.15}.pv .ctl output small{font-size:12px}
+.pv .ctl input{height:22px;margin:0}.pv .ctl .hint{display:none}
+.pv .stat{padding:3px 8px;border-radius:9px}.pv .stat .k{font-size:11.5px}.pv .stat .v{font-size:19px}.pv .stat .v small{font-size:12px}
+.pv .stat .meter{height:6px;margin-top:2px}
+.pv .std{margin:4px 0 0}
+.pv .actions{margin:0;gap:6px}.pv .actions button{min-height:46px;font-size:17px;flex:1 1 140px}
+#debrief{position:absolute;left:10px;top:10px;width:min(440px,calc(100% - 20px));max-height:calc(100% - 70px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.3);margin:0;border:0;z-index:3}
+#debrief h3{padding-inline-end:36px}#debrief .big{font-size:38px}#debrief ul{font-size:14px}
+.dbX{position:absolute;right:6px;top:6px;min-height:36px;width:36px;padding:0;border-radius:50%;font-size:20px;line-height:1}
+@media(min-width:700px) and (min-height:560px){
+ body.pilot{height:100dvh;overflow:hidden;display:grid;grid-template:"top top" auto "arena panel" minmax(0,1fr)/minmax(0,1fr) minmax(540px,54%)}
+ body.pilot #top{grid-area:top;position:static}
+ body.pilot #arenaWrap{grid-area:arena;height:auto;min-height:0}
+ body.pilot main{grid-area:panel;max-width:none;margin:0;padding:10px;overflow:auto;min-height:0}
+ body.pilot #pilotView,body.pilot .pv{height:100%}
+ body.pilot main{padding:8px}
+}
+@media(min-width:700px) and (min-height:560px) and (orientation:portrait){
+ body.pilot{grid-template:"top" auto "arena" minmax(220px,1fr) "panel" auto/minmax(0,1fr)}
+ body.pilot #pilotView,body.pilot .pv{height:auto}
+ body.pilot .pv{grid-template-rows:200px auto auto auto}
+}
+@media(max-width:699px),(max-height:559px){.pv{grid-template:"foil" 240px "side" auto "ctl" auto "stats" auto "act" auto/minmax(0,1fr)}.pv .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -154,6 +189,7 @@ body.present main{display:none}body.present #banner{display:none}body.present #a
  <canvas id="arena" aria-label="3D flight field: a cliff with catapults and a landing field"></canvas>
  <ol id="lbOverlay" class="hidden" aria-label="Leaderboard"></ol>
  <div id="noGL">The 3D field did not load on this device. Flights still work.</div>
+ <div id="debrief" class="hidden" role="status"></div>
  <div id="hud"><h3 id="hudT">Flight field</h3><div id="hudB" class="note" style="color:#dbe7ff">The catapult sits on the edge of an 8 m cliff. Drag to turn the camera.</div></div>
  <div id="cams" role="group" aria-label="Camera">
   <button type="button" data-cam="over" aria-pressed="true">Overview</button>
@@ -169,40 +205,21 @@ body.present main{display:none}body.present #banner{display:none}body.present #a
 
 <main>
 <section id="pilotView">
- <div class="grid two">
-  <div class="card" id="foilCard">
-   <h2>Aerofoil lab</h2>
-   <p class="sub">Shape the wing’s aerofoil and pick the angle of attack. The force vectors update live.</p>
-   <canvas id="foil" aria-label="Aerofoil section with chord line, mean camber line, relative airflow, lift, drag and total reaction"></canvas>
-   <h3 style="margin-top:14px">Aircraft purpose</h3>
-   <p class="sub" style="margin:2px 0 0">Every aircraft is built for a purpose. Start from a type, then adapt it.</p>
-   <div class="presets" id="presets"></div>
-   <div id="foilCtls"></div>
-  </div>
-  <div class="card" id="padCard">
-   <h2>Wing &amp; catapult</h2>
+ <div class="pv card" id="pv">
+  <canvas id="foil" aria-label="Aerofoil section with chord line, mean camber line, relative airflow, lift, drag and total reaction"></canvas>
+  <div class="pvCtl" id="ctls"></div>
+  <div class="pvSide">
    <p class="sub" id="missionLine">Mission: maximum distance.</p>
-   <div id="padCtls"></div>
-   <div class="stats" id="stats"></div>
+   <div class="presets" id="presets" aria-label="Aircraft purpose"></div>
+   <p class="hint" id="hint" role="status">Every aircraft is built for a purpose. Pick a type, then adapt it. Tap a slider to learn what it changes.</p>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="pvAct">
    <div class="actions">
     <button type="button" class="pri" id="launch">Practice launch</button>
-    <button type="button" id="ready" class="hidden">I’m ready – lock my design</button>
+    <button type="button" id="ready" class="hidden">I’m ready – lock design</button>
    </div>
-   <p class="note" id="actNote"></p>
-   <div id="debrief" class="hidden"></div>
-  </div>
- </div>
- <div class="grid two" style="margin-top:16px">
-  <div class="card quiz" id="quiz">
-   <h2>Ground school</h2>
-   <p class="sub">Quick check on chapters 1–3. <span id="qScore"></span></p>
-   <div id="qBody"></div>
-  </div>
-  <div class="card" id="boardCard">
-   <h2 id="boardTitle">Final leaderboard</h2>
-   <p class="sub" id="boardSub">Appears once the final launches begin.</p>
-   <div id="podium"></div>
-   <div id="board"></div>
+   <p class="note std">Catapult: 80% pull, 10° rail, the same for everyone. <span id="actNote"></span></p>
   </div>
  </div>
 </section>
@@ -240,6 +257,12 @@ body.present main{display:none}body.present #banner{display:none}body.present #a
   <p class="sub">Designs update with every launch.</p>
   <div class="scroll" id="roster"></div>
  </div>
+  <div class="card" id="boardCard" style="margin-top:16px">
+   <h2 id="boardTitle">Final leaderboard</h2>
+   <p class="sub" id="boardSub">Appears once the final launches begin.</p>
+   <div id="podium"></div>
+   <div id="board"></div>
+  </div>
 </section>
 </main>
 
@@ -279,8 +302,9 @@ const RAD=Math.PI/180,LANE=5;
 const LS={get(k,d){try{const v=localStorage.getItem('cat.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cat.'+k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- design state ---------- */
-const DEF={camber:2,campos:40,thick:12,aoa:4,area:.2,pull:60,angle:10};
-let D={...DEF,...LS.get('design',{})};
+const PULL=80,RAIL=10; /* standard catapult: same pull and rail angle for every student */
+const DEF={camber:2,campos:40,thick:12,aoa:4,area:.2,pull:PULL,angle:RAIL};
+let D={...DEF,...LS.get('design',{}),pull:PULL,angle:RAIL};
 const PRESETS=[
  {k:'glider',n:'Glider',d:'Long distance for little height lost',v:{camber:4,campos:40,thick:9,aoa:6,area:.24}},
  {k:'trainer',n:'Trainer',d:'Gentle, safe, predictable',v:{camber:2,campos:40,thick:12,aoa:4,area:.2}},
@@ -288,15 +312,13 @@ const PRESETS=[
  {k:'cargo',n:'Transport',d:'Thick, highly cambered, lots of lift',v:{camber:6,campos:40,thick:18,aoa:8,area:.28}}
 ];
 const FOIL_CTL=[
- {k:'camber',l:'Maximum camber',min:0,max:9,step:1,u:'% chord',h:'How far the mean camber line sits from the chord line. 0 = symmetrical aerofoil.'},
- {k:'campos',l:'Position of maximum camber',min:20,max:60,step:10,u:'% from leading edge',h:'Where the hump of the mean camber line sits.'},
- {k:'thick',l:'Maximum thickness',min:4,max:24,step:1,u:'% chord',h:'Thin = little drag, high speed, earlier stall, weaker. Thick = gentle stall, room for a spar, more drag.'},
- {k:'aoa',l:'Angle of attack (AoA)',min:-2,max:18,step:.5,u:'°',h:'The angle between the chord line and the relative airflow (RAF). The aircraft holds it for the whole flight.'}
+ {k:'camber',l:'Camber',min:0,max:9,step:1,u:'% chord',h:'Maximum camber: how far the mean camber line sits from the chord line. 0 = symmetrical aerofoil.'},
+ {k:'campos',l:'Camber position',min:20,max:60,step:10,u:'% chord',h:'Position of maximum camber: where the hump of the mean camber line sits, measured from the leading edge.'},
+ {k:'thick',l:'Thickness',min:4,max:24,step:1,u:'% chord',h:'Maximum thickness. Thin = little drag, high speed, earlier stall, weaker. Thick = gentle stall, room for a spar, more drag.'},
+ {k:'aoa',l:'Angle of attack',min:-2,max:18,step:.5,u:'°',h:'The angle between the chord line and the relative airflow (RAF). The aircraft holds it for the whole flight.'}
 ];
 const PAD_CTL=[
- {k:'area',l:'Wing area',min:.12,max:.32,step:.01,u:'m²',h:'A bigger wing gives more lift, but it is heavier.',fmt:v=>v.toFixed(2)},
- {k:'pull',l:'Catapult pull',min:20,max:100,step:5,u:'%',h:'Elastic energy ½kx²: twice the pull = four times the energy.'},
- {k:'angle',l:'Catapult rail angle',min:0,max:50,step:1,u:'°',h:'The initial flight direction above the horizon.'}
+ {k:'area',l:'Wing area',min:.12,max:.32,step:.01,u:'m²',h:'A bigger wing gives more lift, but it is heavier.',fmt:v=>v.toFixed(2)}
 ];
 
 /* ---------- shared state ---------- */
@@ -308,13 +330,14 @@ const mission=()=>PHYS.MISSIONS[ST.session.mission]||PHYS.MISSIONS.dist;
 
 /* ---------- controls ---------- */
 function ctlHTML(c){const v=D[c.k];return `<div class="ctl"><label for="c_${c.k}">${c.l}</label><output id="o_${c.k}">${(c.fmt||(x=>x))(v)} <small>${c.u}</small></output><input type="range" id="c_${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${v}"><div class="hint">${c.h}</div></div>`;}
-$('#foilCtls').innerHTML=FOIL_CTL.map(ctlHTML).join('');
-$('#padCtls').innerHTML=PAD_CTL.map(ctlHTML).join('');
+$('#ctls').innerHTML=[...FOIL_CTL,...PAD_CTL].map(ctlHTML).join('');
 $('#presets').innerHTML=PRESETS.map(p=>`<button type="button" data-p="${p.k}"><b>${p.n}</b><small>${p.d}</small></button>`).join('');
 for(const c of [...FOIL_CTL,...PAD_CTL]){
- $('#c_'+c.k).addEventListener('input',e=>{if(locked())return;D[c.k]=+e.target.value;syncCtl();});
+ $('#c_'+c.k).addEventListener('input',e=>{if(locked())return;D[c.k]=+e.target.value;syncCtl();showHint(c);});
+ for(const ev of ['pointerdown','focus'])$('#c_'+c.k).addEventListener(ev,()=>showHint(c));
 }
-$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||locked())return;const p=PRESETS.find(x=>x.k===b.dataset.p);Object.assign(D,p.v);syncCtl(true);});
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||locked())return;const p=PRESETS.find(x=>x.k===b.dataset.p);Object.assign(D,p.v);syncCtl(true);$('#hint').innerHTML=`<b>${p.n}.</b> ${p.d}. Every aircraft is built for a purpose: now adapt it to your mission.`;});
+function showHint(c){$('#hint').innerHTML=`<b>${c.l}.</b> ${c.h}`;}
 function syncCtl(setInputs){
  for(const c of [...FOIL_CTL,...PAD_CTL]){if(setInputs)$('#c_'+c.k).value=D[c.k];$('#o_'+c.k).innerHTML=`${(c.fmt||(x=>x))(D[c.k])} <small>${c.u}</small>`;}
  LS.set('design',D);updateDerived();
@@ -335,8 +358,8 @@ function updateDerived(){
   stat('Glide speed',P.Vg?f1(P.Vg):'—','m/s'),
   stat('Mass',f0(P.mass*1000),'g'),
   stat('Launch speed',f1(P.V0),'m/s'),
-  stat('Load at launch',f1(P.nLaunch)+'×','weight',load>1?'bad':load>.8?'warn':'ok',
-   `<div class="meter" title="strength"><i style="width:${Math.min(100,load*100)}%;background:${load>1?'var(--bad)':load>.8?'var(--warn)':'var(--ok)'}"></i></div><div class="k" style="margin-top:3px">Wing strength ${f1(P.strength)}×</div>`)
+  stat('Launch load / strength',f1(P.nLaunch)+'×','of '+f1(P.strength)+'×',load>1?'bad':load>.8?'warn':'ok',
+   `<div class="meter" title="Load at launch compared with wing strength"><i style="width:${Math.min(100,load*100)}%;background:${load>1?'var(--bad)':load>.8?'var(--warn)':'var(--ok)'}"></i></div>`)
  ].join('');
  drawFoil();
  if(R3)R3.setOwnCatapult();
@@ -624,10 +647,9 @@ $('#launch').addEventListener('click',()=>{
  const sim=PHYS.simulate(P1,env,{seed:official?(ST.session.round*97+13):(Date.now()%100000)});
  const path=compactPath(sim.S);
  const rec={path,dist:+sim.dist.toFixed(2),time:+sim.time.toFixed(2),outcome:sim.outcome,at:Date.now(),n:ST.localPrac.length+1,P:{S:P1.S,t:P1.t,W:P1.W}};
- ST.flying=true;updateUI();
+ ST.flying=true;hideDebrief();updateUI();
  const z=official?myLaneZ():0;
  R3&&(R3.cam('follow',z));
- try{$('#arenaWrap').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}catch(e){}
  const done=()=>{ST.flying=false;
   if(!official){ST.localPrac.push(rec);}
   showDebrief(sim,P1,official);rebuildArena();updateUI();hudIdle();R3&&R3.cam(official||ST.view==='tower'?'over':'near',z);};
@@ -645,23 +667,24 @@ $('#launch').addEventListener('click',()=>{
 $('#ready').addEventListener('click',()=>{if(myPhase()!=='practice')return;saveMine({ready:true,design:{...D}});updateUI();});
 
 /* ---------- debrief ---------- */
+function hideDebrief(){$('#debrief').classList.add('hidden');$('#hud').classList.remove('hidden');}
 function showDebrief(sim,P1,official){
  const o=OUT[sim.outcome]||OUT.ok,m=ST.session.mission,tips=[];
- if(sim.outcome==='break')tips.push(`At launch the lift reached ${f1(sim.ev.brk.F)}× the weight, but the wing can only take ${f1(P1.strength)}×. A thin aerofoil (${D.thick}%) has little room for a spar. Try a thicker aerofoil, less pull or a smaller angle of attack.`);
+ if(sim.outcome==='break')tips.push(`At launch the lift reached ${f1(sim.ev.brk.F)}× the weight, but the wing can only take ${f1(P1.strength)}×. A thin aerofoil (${D.thick}%) has little room for a spar. Try a thicker aerofoil, a smaller wing or a smaller angle of attack.`);
  if(P1.stalled)tips.push(`An angle of attack of ${D.aoa}° is above the critical angle (${f1(P1.acrit)}°). The flow separates from the upper surface, lift drops and drag shoots up: the total reaction tilts backwards.`);
- if(sim.outcome==='loop')tips.push(`The aircraft looped: at a launch speed of ${f1(sim.V0)} m/s with C_L ${f2(P1.CL)}, lift was far greater than weight. Reduce the angle of attack or the pull.`);
+ if(sim.outcome==='loop')tips.push(`The aircraft looped: at a launch speed of ${f1(sim.V0)} m/s with C_L ${f2(P1.CL)}, lift was far greater than weight. Reduce the angle of attack or the camber.`);
  if(!P1.stalled&&P1.LD<P1.best.LD*.9&&m!=='spot')tips.push(`At ${D.aoa}° the L/D is ${f1(P1.LD)}. This aerofoil can reach about ${f1(P1.best.LD)}: try a ${P1.best.aoa>D.aoa?'larger':'smaller'} angle of attack. The more lift compared with drag, the more upright the total reaction and the further the glide.`);
  if(D.camber===0&&m!=='spot')tips.push('A symmetrical aerofoil has its mean camber line on the chord line and gives no lift at 0°. Camber gives more lift at the same angle of attack.');
  if(D.thick>=17&&m==='dist')tips.push(`A thick aerofoil (${D.thick}%) is strong and stalls gently, but it has more drag. It suits transports, not distance aircraft.`);
  if(m==='time'&&P1.Vg>5)tips.push('For endurance you want a slow glide: more camber, a bigger wing and a larger angle of attack (without reaching the critical angle).');
- if(m==='spot')tips.push(sim.dist<40?`You landed ${f1(40-sim.dist)} m short of the target: a little more pull or a better L/D.`:`You overshot the target by ${f1(sim.dist-40)} m: less pull or more drag.`);
+ if(m==='spot')tips.push(sim.dist<40?`You landed ${f1(40-sim.dist)} m short of the target: improve your L/D.`:`You overshot the target by ${f1(sim.dist-40)} m: a lower L/D (more drag) brings you down sooner.`);
  if(+ST.session.wind>2)tips.push('A headwind reduces your speed over the ground, and so your distance.');
  const big=m==='time'?f1(sim.time)+' s':m==='spot'?f1(Math.abs(sim.dist-40))+' m':f1(sim.dist)+' m';
- $('#debrief').classList.remove('hidden');
- $('#debrief').innerHTML=`<h3>${official?'Final flight':'Practice result'} <span class="tag ${o[1]}">${o[0]}</span></h3>
+ $('#debrief').classList.remove('hidden');$('#hud').classList.add('hidden');
+ $('#debrief').innerHTML=`<button type="button" class="dbX" aria-label="Close" onclick="hideDebrief()">×</button><h3>${official?'Final flight':'Practice result'} <span class="tag ${o[1]}">${o[0]}</span></h3>
  <div class="big">${sim.outcome==='break'?'—':big}</div>
  <p class="note">Distance ${f1(sim.dist)} m · Time ${f1(sim.time)} s · Max height ${f1(sim.ev.maxAlt)} m · Catapult energy ${f1(sim.E)} J</p>
- <ul>${tips.slice(0,3).map(t=>`<li>${t}</li>`).join('')||'<li>Good flight. Try small changes one at a time to see what improves your mission.</li>'}</ul>`;
+ <ul>${tips.slice(0,2).map(t=>`<li>${t}</li>`).join('')||'<li>Good flight. Try small changes one at a time to see what improves your mission.</li>'}</ul>`;
 }
 
 /* ---------- db ---------- */
@@ -783,7 +806,7 @@ function renderTower(){
  const status=p=>p.final?'<span class="tag ok">Launched</span>':p.ready?'<span class="tag ok">Ready</span>':p.pracN?`<span class="tag warn">Practising</span>`:'<span class="tag">Designing</span>';
  $('#roster').innerHTML=L.length?`<table class="stack"><thead><tr><th>Pilot</th><th>Status</th><th>Tries</th><th>Best practice</th><th>Final</th><th>Design</th><th></th></tr></thead><tbody>${L.map((p,i)=>{const d=p.design||{};
   return `<tr><td><span class="sw" style="background:${colorOf(i)}"></span>${esc(p.callsign)}</td><td>${status(p)}</td><td class="num">${+p.pracN||0}</td><td>${p.pracBest==null?'—':esc(m==='time'?f1(p.pracBest)+' s':f1(p.pracBest)+' m')}</td><td>${p.final?esc(scoreTxt(p.final)):'—'}</td>
-  <td>${d.camber!=null?esc(`NACA ${d.camber}${Math.round(d.campos/10)}${String(d.thick).padStart(2,'0')} · α ${d.aoa}° · S ${(+d.area).toFixed(2)} · ${d.pull}% · ${d.angle}°`):'—'}</td>
+  <td>${d.camber!=null?esc(`NACA ${d.camber}${Math.round(d.campos/10)}${String(d.thick).padStart(2,'0')} · α ${d.aoa}° · S ${(+d.area).toFixed(2)}`):'—'}</td>
   <td>${p.final?`<button type="button" data-reset="${esc(p.id)}" style="min-height:36px;padding:4px 10px;font-size:13px">Retry</button>`:''}</td></tr>`;}).join('')}</tbody></table>`:'<p class="note">No one yet. Share the link with your students.</p>';
  // class insights
  const designs=L.map(p=>p.design).filter(Boolean),avg=k=>designs.length?designs.reduce((a,d)=>a+(+d[k]||0),0)/designs.length:0;
@@ -816,37 +839,6 @@ function renderBoard(){
  $('#board').innerHTML=rows.length?`<table><thead><tr><th>#</th><th>Pilot</th><th>Result</th><th>Aerofoil</th></tr></thead><tbody>${rows.map((r,k)=>{const d=r.p.design||{};return `<tr class="${r.p.id===ST.me?'me':''}"><td class="num">${val(r)==null?'–':k+1}</td><td><span class="sw" style="background:${colorOf(r.i)}"></span>${esc(r.p.callsign)}</td><td class="num">${esc(scoreTxt(r.f))}</td><td>${d.camber!=null?esc(`NACA ${d.camber}${Math.round(d.campos/10)}${String(d.thick).padStart(2,'0')} · α ${d.aoa}°`):''}</td></tr>`;}).join('')}</tbody></table>`:'';
 }
 
-/* ---------- quiz ---------- */
-const QUIZ=[
- ['The Total Reaction (Total Aerodynamic Force) is:',['The resultant of lift and drag','Lift minus weight','The force from the engine','Drag only'],0,'TR is the total aerodynamic force. We resolve it into lift (perpendicular to the RAF) and drag (parallel to the RAF).'],
- ['Lift is the component of the total reaction that is:',['Perpendicular to the relative airflow (RAF)','Always vertical','Perpendicular to the chord line','Parallel to the RAF'],0,'Lift is defined perpendicular to the relative airflow, not to the horizon or the chord.'],
- ['Drag acts:',['Parallel to the RAF, opposing the motion','Perpendicular to the RAF','Straight down','Along the mean camber line'],0,'Drag is the component of the TR parallel to the RAF.'],
- ['The chord line is:',['A straight line from the leading edge to the trailing edge','A curve midway between the upper and lower surfaces','The upper surface of the wing','The maximum thickness'],0,'It is the straight line joining the leading and trailing edges. We measure the angle of attack from it.'],
- ['The mean camber line:',['Is equidistant from the upper and lower surfaces','Is always straight','Joins the wingtips','Shows the direction of the RAF'],0,'Its distance from the chord line is the camber.'],
- ['On a symmetrical aerofoil the mean camber line:',['Coincides with the chord line','Lies above the chord','Lies below the chord','Does not exist'],0,'With no camber the aerofoil gives no lift at 0° angle of attack.'],
- ['The angle of attack is the angle between:',['The chord line and the relative airflow','The wing and the fuselage','The chord and the horizon','Lift and weight'],0,'It is the angle between the chord and the RAF. The wing-to-fuselage angle is the angle of incidence.'],
- ['A thick aerofoil best suits:',['A slow transport or trainer needing lots of lift and a strong structure','A supersonic fighter','A speed-racing aircraft','No aircraft'],0,'Thickness gives a gentle stall, high maximum lift and room for spars and fuel, at the cost of drag.'],
- ['A thin aerofoil best suits:',['A fast aircraft, where we want low drag','A slow cargo glider','A STOL aircraft','A hot-air balloon'],0,'Less drag at high speed, but an earlier and sharper stall.'],
- ['The centre of pressure is:',['The point on the chord where the total reaction is taken to act','The centre of gravity','The maximum thickness','The leading edge'],0,'On a cambered aerofoil it moves forward as the angle of attack increases (up to the stall).'],
- ['If the angle of attack exceeds the critical angle:',['The flow separates and lift drops sharply (stall)','Lift doubles','Drag drops to zero','Nothing changes'],0,'Beyond the critical angle the airflow no longer follows the upper surface.'],
- ['A cambered aerofoil at 0° angle of attack:',['Produces lift','Produces no lift','Produces negative drag','Is stalled'],0,'Because of the camber, air speeds up more over the top, so there is lift already at 0°.'],
- ['A glider is designed mainly for:',['A high lift/drag ratio, so it goes far while losing little height','High speed','Heavy payload','Vertical take-off'],0,'Purpose drives design: every aircraft is built for a purpose.']
-];
-let qi=LS.get('qi',0)%QUIZ.length,qScore=LS.get('qs',[0,0]),qOrder=null;
-function renderQuiz(){
- const q=QUIZ[qi];const order=qOrder||(qOrder=[0,1,2,3].sort(()=>Math.random()-.5));
- $('#qScore').textContent=qScore[1]?`Correct ${qScore[0]}/${qScore[1]}.`:'';
- $('#qBody').innerHTML=`<div class="q">${qi+1}. ${q[0]}</div><div class="opts">${order.map(k=>`<button type="button" data-k="${k}">${q[1][k]}</button>`).join('')}</div><div class="ex hidden" id="qEx"></div>`;
-}
-$('#qBody').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const q=QUIZ[qi];
- if(b.closest('.opts').dataset.done){if(b.id==='qNext'){}return;}
- b.closest('.opts').dataset.done=1;const ok=+b.dataset.k===q[2];qScore=[qScore[0]+(ok?1:0),qScore[1]+1];LS.set('qs',qScore);
- $$('#qBody [data-k]').forEach(x=>{if(+x.dataset.k===q[2])x.classList.add('right');else if(x===b)x.classList.add('wrong');});
- const ex=$('#qEx');ex.classList.remove('hidden');ex.innerHTML=`${ok?'Correct.':'Not quite.'} ${q[3]} <div class="actions"><button type="button" class="sky" id="qNext">Next question</button></div>`;
- $('#qScore').textContent=`Correct ${qScore[0]}/${qScore[1]}.`;
- $('#qNext').addEventListener('click',()=>{qi=(qi+1)%QUIZ.length;LS.set('qi',qi);qOrder=null;renderQuiz();});
-});
-renderQuiz();
 
 /* ---------- UI orchestration ---------- */
 function updateUI(){
@@ -865,7 +857,7 @@ function updateUI(){
  if(showT){const left=s.practiceEnd-Date.now();$('#timerTxt').textContent=fmtLeft(left);$('#timer').classList.toggle('low',left<60000);}
  const B={
   solo:['calm',ST.signedOut?'You are not connected to the class: sign in to claude.ai with the email your invitation went to, then open the link again. Until then you practise solo.':'Solo practice: design, launch and learn.'],
-  lobby:['calm','Lobby: design your aircraft and take the quiz. Your instructor will start practice soon.'],
+  lobby:['calm','Lobby: design your aircraft. Your instructor will start practice soon.'],
   practice:['','Practice: launch as often as you like from your own catapult. When you are happy, tap “I’m ready”.'],
   ready:['calm','Your design is locked. Wait for the final, where everyone flies in the same field.'],
   timeup:['calm','Practice time is over and your design is locked. Wait for the final.'],
@@ -879,10 +871,9 @@ function updateUI(){
  L.textContent=ph==='final'?'Final launch':'Practice launch';
  L.disabled=!!ST.flying||!(ph==='practice'||ph==='final');
  R.classList.toggle('hidden',ph!=='practice'||ST.solo);R.disabled=!!ST.flying;
- $('#padCard').classList.toggle('locked',locked());$('#foilCard').classList.toggle('locked',locked());
+ $('#pv').classList.toggle('locked',locked());
  $('#actNote').textContent=ph==='lobby'?'Launches open when practice starts.':locked()&&ph!=='practice'?'Your design is locked.':'';
  $('#missionLine').textContent='Mission: '+mission().n+'. '+mission().d;
- $('#quiz').classList.toggle('hidden',ph==='final');
 }
 let lastSig='';
 function onData(){
