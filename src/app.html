@@ -211,7 +211,7 @@ header button{min-height:34px;padding:4px 10px;font-size:14px;border-radius:8px}
   <div class="pvSide">
    <p class="sub" id="missionLine">Mission: maximum distance.</p>
    <div class="presets" id="presets" aria-label="Aircraft purpose"></div>
-   <p class="hint" id="hint" role="status">Every aircraft is built for a purpose. Pick a type, then adapt it. Tap a slider to learn what it changes.</p>
+   <p class="hint" id="hint" role="status"></p>
   </div>
   <div class="stats" id="stats"></div>
   <div class="pvAct">
@@ -302,6 +302,7 @@ const RAD=Math.PI/180,LANE=5;
 const LS={get(k,d){try{const v=localStorage.getItem('cat.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cat.'+k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- design state ---------- */
+const HINT0_='Every aircraft is built for a purpose. Pick a type, then adapt it. Tap a slider to learn what it changes.';
 const PULL=80,RAIL=10; /* standard catapult: same pull and rail angle for every student */
 const DEF={camber:2,campos:40,thick:12,aoa:4,area:.2,pull:PULL,angle:RAIL};
 let D={...DEF,...LS.get('design',{}),pull:PULL,angle:RAIL};
@@ -330,6 +331,7 @@ const mission=()=>PHYS.MISSIONS[ST.session.mission]||PHYS.MISSIONS.dist;
 
 /* ---------- controls ---------- */
 function ctlHTML(c){const v=D[c.k];return `<div class="ctl"><label for="c_${c.k}">${c.l}</label><output id="o_${c.k}">${(c.fmt||(x=>x))(v)} <small>${c.u}</small></output><input type="range" id="c_${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${v}"><div class="hint">${c.h}</div></div>`;}
+$('#hint').textContent=HINT0_;
 $('#ctls').innerHTML=[...FOIL_CTL,...PAD_CTL].map(ctlHTML).join('');
 $('#presets').innerHTML=PRESETS.map(p=>`<button type="button" data-p="${p.k}"><b>${p.n}</b><small>${p.d}</small></button>`).join('');
 for(const c of [...FOIL_CTL,...PAD_CTL]){
@@ -650,7 +652,9 @@ $('#launch').addEventListener('click',()=>{
  ST.flying=true;hideDebrief();updateUI();
  const z=official?myLaneZ():0;
  R3&&(R3.cam('follow',z));
+ const r0=ST.session.round;
  const done=()=>{ST.flying=false;
+  if(ST.session.round!==r0){rebuildArena();updateUI();hudIdle();return;}
   if(!official){ST.localPrac.push(rec);}
   showDebrief(sim,P1,official);rebuildArena();updateUI();hudIdle();R3&&R3.cam(official||ST.view==='tower'?'over':'near',z);};
  // save
@@ -876,7 +880,20 @@ function updateUI(){
  $('#missionLine').textContent='Mission: '+mission().n+'. '+mission().d;
 }
 let lastSig='';
+/* new round from the instructor: every student device starts again from scratch */
+const HINT0='Every aircraft is built for a purpose. Pick a type, then adapt it. Tap a slider to learn what it changes.';
+function checkNewRound(){
+ if(ST.solo||ST.owner||!ST.sessionLoaded)return;
+ const key=location.search+'#'+ST.session.round,prev=LS.get('roundKey',null);
+ if(prev===key)return;
+ LS.set('roundKey',key);
+ D={...DEF};LS.set('design',D);syncCtl(true);
+ ST.localPrac=[];hideDebrief();lastSig='';
+ $('#hint').innerHTML=prev?'<b>New round.</b> Everything has been reset. '+HINT0:HINT0;
+ if(R3&&!ST.flying)R3.cam('near',0);
+}
 function onData(){
+ checkNewRound();
  // if locked, adopt the stored design so all devices agree
  if(!ST.solo&&!ST.owner&&ST.pilotsLoaded&&ST.sessionLoaded&&ST.callsign&&!ST.flying){const mm=ST.mine;if((!mm||mm.round!==ST.session.round||mm.callsign!==ST.callsign)&&ST.joinSig!==ST.session.round+':'+ST.callsign){ST.joinSig=ST.session.round+':'+ST.callsign;saveMine({});}}
  const m=ST.mine;if(m&&m.round===ST.session.round&&m.design&&locked()&&!ST.owner){const d=m.design;if(JSON.stringify(d)!==JSON.stringify(D)){D={...DEF,...d};syncCtl(true);}}
