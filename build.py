@@ -69,7 +69,7 @@ window.FB=(()=>{
  }
  return {configured,room,start,createRoom,
   local:!/^https?:$/.test(location.protocol)||/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname),
-  joinUrl:()=>(/^https?:$/.test(location.protocol)?location.origin+location.pathname:'https://'+(cfg.projectId||'')+'.web.app/')+'?room='+encodeURIComponent(room),
+  joinUrl:()=>(/^https?:$/.test(location.protocol)?location.origin+location.pathname:'https://performancecatapult.netlify.app/')+'?room='+encodeURIComponent(room),
   go:code=>{location.search='?room='+encodeURIComponent(clean(code));},
   async becomeHost(pin){await signIn();await claim(room,pin);},
   clean};
@@ -121,7 +121,7 @@ rep = [
  ('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator', SHIM + '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator'),
  ("const JOIN_URL='https://claude.ai/artifact/Lk6owgGGJSPX3rfzEE9c92';", "const JOIN_URL=FB.joinUrl();"),
  ("function openQR(){$('#qrOverlay').classList.remove('hidden');$('#qrUrl').textContent=JOIN_URL;",
-  "function openQR(){$('#qrOverlay').classList.remove('hidden');$('#qrUrl').textContent=JOIN_URL;$('#qrCode').textContent=FB.room;$('#qrUrl').style.color=FB.local?'#c0392b':'';if(FB.local)$('#qrUrl').textContent='This page was opened from a file or a local address, so the code points to '+JOIN_URL+' instead. That only works after firebase deploy. Best: open the game from that address and create the room there.';"),
+  "function openQR(){$('#qrOverlay').classList.remove('hidden');$('#qrUrl').textContent=JOIN_URL;$('#qrCode').textContent=FB.room;$('#qrUrl').style.color=FB.local?'#c0392b':'';if(FB.local)$('#qrUrl').textContent='This page was opened from a file or a local address, so the code points to '+JOIN_URL+' instead. That is the class site. Best: open the game from that address and create the room there.';"),
  ("'You are not connected to the class: sign in to claude.ai with the email your invitation went to, then open the link again. Until then you practise solo.'",
   "'Could not connect to the class. Check the Wi‑Fi and reload the page. Until then you practise solo.'"),
  (" Keep this page open: students’ results reach the class through it.", ""),

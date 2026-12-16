@@ -457,7 +457,7 @@ window.FB=(()=>{
  }
  return {configured,room,start,createRoom,
   local:!/^https?:$/.test(location.protocol)||/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname),
-  joinUrl:()=>(/^https?:$/.test(location.protocol)?location.origin+location.pathname:'https://'+(cfg.projectId||'')+'.web.app/')+'?room='+encodeURIComponent(room),
+  joinUrl:()=>(/^https?:$/.test(location.protocol)?location.origin+location.pathname:'https://performancecatapult.netlify.app/')+'?room='+encodeURIComponent(room),
   go:code=>{location.search='?room='+encodeURIComponent(clean(code));},
   async becomeHost(pin){await signIn();await claim(room,pin);},
   clean};
@@ -1103,7 +1103,7 @@ document.addEventListener('fullscreenchange',fsSync);document.addEventListener('
 function setPresent(on){ST.present=on;document.body.classList.toggle('present',on);$('#presentBtn').setAttribute('aria-pressed',on);$('#presentBtn').textContent=on?'Back to tower':'Present field';updateUI();}
 $('#presentBtn').addEventListener('click',()=>{const on=!ST.present;if(on)goFS();setPresent(on);if(R3)R3.cam('over');});
 const JOIN_URL=FB.joinUrl();
-function openQR(){$('#qrOverlay').classList.remove('hidden');$('#qrUrl').textContent=JOIN_URL;$('#qrCode').textContent=FB.room;$('#qrUrl').style.color=FB.local?'#c0392b':'';if(FB.local)$('#qrUrl').textContent='This page was opened from a file or a local address, so the code points to '+JOIN_URL+' instead. That only works after firebase deploy. Best: open the game from that address and create the room there.';
+function openQR(){$('#qrOverlay').classList.remove('hidden');$('#qrUrl').textContent=JOIN_URL;$('#qrCode').textContent=FB.room;$('#qrUrl').style.color=FB.local?'#c0392b':'';if(FB.local)$('#qrUrl').textContent='This page was opened from a file or a local address, so the code points to '+JOIN_URL+' instead. That is the class site. Best: open the game from that address and create the room there.';
  const box=$('#qrSvg');if(box.dataset.done)return;
  if(window.qrcode){try{const q=qrcode(0,'M');q.addData(JOIN_URL);q.make();box.innerHTML=q.createSvgTag({cellSize:10,margin:2,scalable:true});box.dataset.done=1;return;}catch(e){}}
  box.innerHTML='<p style="font-size:22px;font-weight:600;overflow-wrap:anywhere">'+esc(JOIN_URL)+'</p>';}
