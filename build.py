@@ -156,6 +156,10 @@ window.CATAPULT={ST,myPhase};
 cfgjs = open(os.path.join(HERE, 'firebase-config.js')).read()
 assert 'PASTE' not in cfgjs
 s = s.replace('<script src="firebase-config.js"></script>', '<script>\n' + cfgjs + '</script>')
+import hashlib
+bid = hashlib.sha1(s.encode()).hexdigest()[:10]
+s = s.replace('<script>\n/* Firebase connector', '<script>window.BUILD_ID="' + bid + '";</script>\n<script>\n/* Firebase connector', 1)
+assert bid in s
 os.makedirs(os.path.join(HERE, 'public'), exist_ok=True)
 open(os.path.join(HERE, 'public', 'index.html'), 'w').write(s)
 print('built', len(s))

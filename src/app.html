@@ -889,8 +889,15 @@ function checkNewRound(){
  LS.set('roundKey',key);
  D={...DEF};LS.set('design',D);syncCtl(true);
  ST.localPrac=[];hideDebrief();lastSig='';
+ if(ST.flying){ST.flying=false;R3&&R3.stopLocal();}
+ rebuildArena();if(R3)R3.cam('near',0);
  $('#hint').innerHTML=prev?'<b>New round.</b> Everything has been reset. '+HINT0:HINT0;
- if(R3&&!ST.flying)R3.cam('near',0);
+ if(prev)updateIfNewer();
+}
+/* a new round is a safe moment to pick up a newer version of the game */
+function updateIfNewer(){
+ if(!window.BUILD_ID||!/^https?:$/.test(location.protocol))return;
+ fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/BUILD_ID="(\w+)"/);if(m&&m[1]!==window.BUILD_ID)location.reload();}).catch(()=>{});
 }
 function onData(){
  checkNewRound();
