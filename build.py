@@ -9,73 +9,18 @@ ph = open(os.path.join(SRC, 'phys.js')).read().replace("if(typeof module!=='unde
 s = s.replace('/*PHYS*/', ph)
 
 FBV = '10.14.1'
-SHIM = r'''<script src="https://www.gstatic.com/firebasejs/%s/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/%s/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/%s/firebase-database-compat.js"></script>
-<script src="firebase-config.js"></script>
-<script>
-/* Firebase connector: presents the same small db/user API the game was written against */
-window.FB=(()=>{
- const cfg=window.FIREBASE_CONFIG||{},qs=new URLSearchParams(location.search);
- const clean=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,12);
- const room=clean(qs.get('room'));
- const configured=!!(window.firebase&&cfg.apiKey&&!/PASTE/.test(cfg.apiKey+cfg.databaseURL));
- let app=null,uid=null,owner=false;
- const hosts=()=>{try{return JSON.parse(localStorage.getItem('cat.hosts')||'{}')}catch(e){return {}}};
- const saveHost=(code,pin)=>{try{const h=hosts();h[code]=pin;localStorage.setItem('cat.hosts',JSON.stringify(h))}catch(e){}};
- if(configured){app=firebase.initializeApp(cfg);
-  if(cfg.emulator){firebase.auth().useEmulator(cfg.emulator.auth);firebase.database().useEmulator(cfg.emulator.host,cfg.emulator.dbPort);}}
- const R=p=>firebase.database().ref(p);
- async function signIn(){if(uid)return uid;const c=await firebase.auth().signInAnonymously();uid=c.user.uid;return uid;}
- async function claim(code,pin){await R(`rooms/${code}/claims/${uid}`).set(String(pin));saveHost(code,String(pin));return true;}
- function newCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ',w=L[Math.random()*24|0]+L[Math.random()*24|0]+L[Math.random()*24|0];return w+'-'+String(100+Math.random()*900|0);}
- async function createRoom(pin){
-  await signIn();
-  for(let i=0;i<6;i++){const code=newCode();
-   try{await R(`rooms/${code}/secret/pin`).set(String(pin));}catch(e){continue;}
-   await claim(code,pin);
-   await R(`rooms/${code}/session/live`).set({phase:'lobby',round:1,practiceEnd:0,practiceMin:5,mission:'dist',wind:0,dens:0,turb:false,thermal:false,created:Date.now()});
-   return code;}
-  throw new Error('Could not create a room');
- }
- const docSnap=(id,v)=>({id,exists:v!=null,data:()=>v==null?undefined:v,metadata:{fromCache:false,hasPendingWrites:false}});
- const err=e=>({code:/permission/i.test(String(e&&e.message||e))?'invalid_argument':'unavailable',message:String(e&&e.message||e)});
- const base=p=>`rooms/${room}/`+p;
- const db={
-  doc:p=>({set:d=>R(base(p)).set(JSON.parse(JSON.stringify(d))).catch(e=>{throw err(e)}),
-   get:async()=>docSnap(p.split('/').pop(),(await R(base(p)).get()).val()),
-   onSnapshot:(n,e)=>{const h=s=>n(docSnap(p.split('/').pop(),s.val()));R(base(p)).on('value',h,x=>e&&e(err(x)));return()=>R(base(p)).off('value',h);}}),
-  collection:p=>({onSnapshot:(n,e)=>{const h=s=>{const v=s.val()||{},docs=Object.keys(v).map(k=>docSnap(k,v[k]));n({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false},docChanges:()=>[]});};
-   R(base(p)).on('value',h,x=>e&&e(err(x)));return()=>R(base(p)).off('value',h);}})
- };
- let ready=null;
- function start(){
-  if(ready)return ready;
-  ready=(async()=>{
-   await signIn();
-   const ses=await R(base('session/live')).get().catch(()=>null);
-   if(!ses||!ses.exists())return {missing:true};
-   const pin=hosts()[room];
-   if(pin){try{await claim(room,pin);owner=true;}catch(e){owner=false;}}
-   return {ok:true};
-  })();
-  return ready;
- }
- if(configured&&room){
-  window.claude={use:async name=>{let r;try{r=await start();}catch(e){return null;}if(!r.ok)return null;
-   if(name==='db')return db;
-   if(name==='user')return {id:async()=>uid,isOwner:async()=>owner,can:async()=>true,canEdit:async()=>owner};
-   return null;}};
- }
- return {configured,room,start,createRoom,
-  local:!/^https?:$/.test(location.protocol)||/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname),
-  joinUrl:()=>(/^https?:$/.test(location.protocol)?location.origin+location.pathname:'https://performancecatapult.netlify.app/')+'?room='+encodeURIComponent(room),
-  go:code=>{location.search='?room='+encodeURIComponent(clean(code));},
-  async becomeHost(pin){await signIn();await claim(room,pin);},
-  clean};
-})();
-</script>
-''' % (FBV, FBV, FBV)
+FBJS = open(os.path.join(SRC, 'fb.js')).read()
+CFGJS = open(os.path.join(HERE, 'firebase-config.js')).read()
+assert 'PASTE' not in CFGJS
+def head(game):
+    """Firebase SDK, project settings and the shared connector, for one page of the platform."""
+    return ('<script src="https://www.gstatic.com/firebasejs/%s/firebase-app-compat.js"></script>\n'
+            '<script src="https://www.gstatic.com/firebasejs/%s/firebase-auth-compat.js"></script>\n'
+            '<script src="https://www.gstatic.com/firebasejs/%s/firebase-database-compat.js"></script>\n' % (FBV, FBV, FBV)
+            + '<script>\n' + CFGJS + '</script>\n'
+            + '<script>window.BUILD_ID="@@BUILD@@";window.GAME="%s";</script>\n' % game
+            + '<script>\n' + FBJS + '</script>\n')
+SHIM = head('catapult')
 
 LANDING = '''<div id="landing" class="hidden">
  <div class="landCard">
@@ -111,6 +56,7 @@ CSS = '''#landing{position:fixed;inset:0;z-index:60;background:#0d2a5c;display:g
 rep = [
  (' <claude-people style="--claude-color:#fff"></claude-people>\n <claude-share style="--claude-color:#fff"></claude-share>\n', ''),
  ('<span class="chip" id="phaseChip">', '<span class="chip hidden" id="roomChip">Room <b id="roomTxt"></b></span>\n <span class="chip" id="phaseChip">'),
+ ('<span id="viewTabs" class="hidden"', '<a class="hidden" id="courseBtn" href="./" style="color:#fff;font-weight:600;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);border-radius:8px;padding:5px 10px;text-decoration:none;font-size:14px">Course</a>\n <span id="viewTabs" class="hidden"'),
  ('@media(prefers-reduced-motion:reduce)', CSS),
  ('<div id="qrOverlay"', LANDING + '<div id="qrOverlay"'),
  ('<li>Open the iPad camera and scan the code.</li><li>Sign in to claude.ai with the email your invitation went to.</li><li>Type your name and tap “To the catapult”. The page opens full screen.</li>',
@@ -148,18 +94,21 @@ $('#pinForm').addEventListener('submit',async e=>{e.preventDefault();const pin=$
  try{await FB.becomeHost(pin);location.reload();}catch(err){$('#pinMsg').textContent='That PIN is not right for this room.';}});
 if(FB.room){$('#roomChip').classList.remove('hidden');$('#roomTxt').textContent=FB.room;}
 if(!FB.configured){$('#joinForm').classList.add('hidden');$('#hostBox').classList.add('hidden');showLanding(!window.firebase?'The Firebase code could not load. Check the internet connection, turn off any content blocker for this site, and reload.':'This copy is not connected to Firebase yet: its project settings are missing.');}
-else if(!FB.room)showLanding();
+else if(!FB.room)location.replace('./');
 else if(FB.configured)FB.start().then(r=>{if(r&&r.missing){ST.roomMissing=true;try{$('#nameDlg').close();}catch(e){}showLanding(`Room ${FB.room} was not found. Check the code.`);}}).catch(()=>showLanding('Could not reach Firebase. Check the Wi‑Fi, or the Firebase setup if you are the instructor.'));
+$('#courseBtn').href=FB.pageUrl('home');FB.start().then(()=>{if(FB.isOwner())$('#courseBtn').classList.remove('hidden');}).catch(()=>{});
 window.CATAPULT={ST,myPhase};
 ''' + tail)
 
-cfgjs = open(os.path.join(HERE, 'firebase-config.js')).read()
-assert 'PASTE' not in cfgjs
-s = s.replace('<script src="firebase-config.js"></script>', '<script>\n' + cfgjs + '</script>')
 import hashlib
-bid = hashlib.sha1(s.encode()).hexdigest()[:10]
-s = s.replace('<script>\n/* Firebase connector', '<script>window.BUILD_ID="' + bid + '";</script>\n<script>\n/* Firebase connector', 1)
-assert bid in s
+def finish(page, name):
+    bid = hashlib.sha1(page.encode()).hexdigest()[:10]
+    page = page.replace('@@BUILD@@', bid)
+    open(os.path.join(HERE, 'public', name), 'w').write(page)
+    print('built', name, len(page))
 os.makedirs(os.path.join(HERE, 'public'), exist_ok=True)
-open(os.path.join(HERE, 'public', 'index.html'), 'w').write(s)
-print('built', len(s))
+finish(s, 'catapult.html')
+for src, game, name in [('home.html', 'home', 'index.html'), ('lift.html', 'lift', 'lift.html')]:
+    t = open(os.path.join(SRC, src)).read()
+    assert '<!--FB-->' in t
+    finish(t.replace('<!--FB-->', head(game)), name)

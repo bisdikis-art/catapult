@@ -1,32 +1,13 @@
-{
-  "rules": {
-    "rooms": {
-      "$code": {
-        ".validate": "$code.matches(/^[A-Z0-9-]{3,12}$/)",
-        "secret": {
-          ".read": false,
-          ".write": "auth != null && !data.exists()",
-          "pin": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4,8}$/)" }
-        },
-        "claims": {
-          "$uid": {
-            ".read": "auth != null && auth.uid === $uid",
-            ".write": "auth != null && auth.uid === $uid",
-            ".validate": "root.child('rooms/' + $code + '/secret/pin').exists() && newData.val() === root.child('rooms/' + $code + '/secret/pin').val()"
-          }
-        },
-        "session": {
-          ".read": "auth != null",
-          ".write": "auth != null && root.child('rooms/' + $code + '/secret/pin').exists() && root.child('rooms/' + $code + '/claims/' + auth.uid).val() === root.child('rooms/' + $code + '/secret/pin').val()"
-        },
-        "pilots": {
-          ".read": "auth != null",
-          "$uid": {
-            ".write": "auth != null && (auth.uid === $uid || (root.child('rooms/' + $code + '/secret/pin').exists() && root.child('rooms/' + $code + '/claims/' + auth.uid).val() === root.child('rooms/' + $code + '/secret/pin').val()))",
-            ".validate": "newData.child('callsign').isString() && newData.child('callsign').val().length <= 24"
-          }
-        }
-      }
-    }
-  }
-}
+{"rules":{"rooms":{"$code":{
+ ".validate":"$code.matches(/^[A-Z0-9-]{3,12}$/)",
+ "secret":{".read":false,".write":"auth != null && !data.exists()","pin":{".validate":"newData.isString() && newData.val().matches(/^[0-9]{4,8}$/)"}},
+ "claims":{"$uid":{".read":"auth != null && auth.uid === $uid",".write":"auth != null && auth.uid === $uid",".validate":"root.child('rooms/' + $code + '/secret/pin').exists() && newData.val() === root.child('rooms/' + $code + '/secret/pin').val()"}},
+ "session":{".read":"auth != null",".write":"auth != null && root.child('rooms/' + $code + '/secret/pin').exists() && root.child('rooms/' + $code + '/claims/' + auth.uid).val() === root.child('rooms/' + $code + '/secret/pin').val()"},
+ "platform":{".read":"auth != null",".write":"auth != null && root.child('rooms/' + $code + '/secret/pin').exists() && root.child('rooms/' + $code + '/claims/' + auth.uid).val() === root.child('rooms/' + $code + '/secret/pin').val()"},
+ "pilots":{".read":"auth != null","$uid":{".write":"auth != null && (auth.uid === $uid || (root.child('rooms/' + $code + '/secret/pin').exists() && root.child('rooms/' + $code + '/claims/' + auth.uid).val() === root.child('rooms/' + $code + '/secret/pin').val()))",".validate":"newData.child('callsign').isString() && newData.child('callsign').val().length <= 24"}},
+ "games":{"$game":{
+  ".validate":"$game.matches(/^[a-z0-9]{1,16}$/)",
+  "session":{".read":"auth != null",".write":"auth != null && root.child('rooms/' + $code + '/secret/pin').exists() && root.child('rooms/' + $code + '/claims/' + auth.uid).val() === root.child('rooms/' + $code + '/secret/pin').val()"},
+  "pilots":{".read":"auth != null","$uid":{".write":"auth != null && (auth.uid === $uid || (root.child('rooms/' + $code + '/secret/pin').exists() && root.child('rooms/' + $code + '/claims/' + auth.uid).val() === root.child('rooms/' + $code + '/secret/pin').val()))",".validate":"newData.child('callsign').isString() && newData.child('callsign').val().length <= 24"}}
+ }}
+}}}}

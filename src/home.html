@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Principles of Flight – class games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef3fa,#0a101c);--panel:light-dark(#ffffff,#121b2d);--ink:light-dark(#0f1a2e,#e6edf8);--mute:light-dark(#55627a,#93a2bd);
+--line:light-dark(#d7e0ec,#24314a);--sky:light-dark(#1f6fe0,#4b8ff0);--acc:#ff5a1f;--ok:light-dark(#178a4a,#43c47c);--bad:light-dark(#c8282e,#ff6b6b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;line-height:1.05;margin:0}
+button,input,a.btn{font:inherit;color:inherit}
+button,a.btn{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:focus-visible,input:focus-visible,a.btn:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button.pri,a.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.sky,a.sky{background:var(--sky);border-color:var(--sky);color:#fff}
+.hidden{display:none!important}
+.note{font-size:14px;color:var(--mute)}
+header{background:#0d2a5c;color:#fff;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px max(16px,calc(50% - 620px))}
+header h1{font-size:28px;flex:1 1 auto}header h1 small{font:500 14px Barlow,sans-serif;opacity:.75;margin-inline-start:10px}
+.chip{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:4px 12px;font-weight:600;background:rgba(255,255,255,.12)}
+.chip b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:22px;letter-spacing:.5px}
+header button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff;min-height:38px}
+main{max-width:1240px;margin:0 auto;padding:18px 16px 60px}
+.days{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.day{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.day .n{font:700 13px Barlow,sans-serif;letter-spacing:.8px;text-transform:uppercase;color:var(--mute)}
+.day h2{font-size:26px}
+.day ul{margin:0;padding-inline-start:18px;font-size:14.5px;color:var(--mute)}
+.day .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}.day .act>*{flex:1 1 120px}
+.day.soon{opacity:.55;border-style:dashed}
+.day.cur{border:2px solid var(--acc);box-shadow:0 6px 24px color-mix(in srgb,var(--acc) 25%,transparent)}
+.here{display:inline-block;border-radius:999px;background:var(--acc);color:#fff;font-size:12.5px;font-weight:700;padding:2px 10px;align-self:flex-start}
+#landing{min-height:100dvh;background:#0d2a5c;display:grid;place-items:center;padding:20px}
+.landCard{background:var(--panel);color:var(--ink);border-radius:22px;padding:28px;width:min(540px,100%)}
+.landCard h1{font-size:48px}.landCard label{display:block;font-weight:600;margin:16px 0 6px}
+.row2{display:flex;gap:10px}.row2 input{flex:1;font-size:22px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);letter-spacing:1px;min-height:52px}
+.row2 button{min-height:52px;font-size:18px}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:600;color:var(--sky);min-height:44px;display:flex;align-items:center}
+#qrOverlay{position:fixed;inset:0;z-index:50;background:rgba(5,15,35,.82);display:grid;place-items:center;padding:16px}
+.qrCard{background:#fff;color:#0f1a2e;border-radius:22px;padding:24px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;max-width:980px}
+#qrSvg{flex:0 1 min(420px,80vw);aspect-ratio:1}#qrSvg svg{width:100%;height:auto;display:block}
+.qrTxt{flex:1 1 320px}.qrTxt h2{font-size:40px;margin-bottom:8px}.qrTxt ol{font-size:19px;padding-inline-start:22px}.qrTxt .note{color:#55627a;overflow-wrap:anywhere}
+dialog{border:none;border-radius:18px;padding:22px;max-width:min(440px,calc(100% - 32px));background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(5,15,35,.6)}
+dialog input{width:100%;font-size:20px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);margin:12px 0}
+.linkish{background:none;border:none;color:var(--sky);text-decoration:underline;padding:8px 0;min-height:44px;font-weight:600}
+</style>
+</head>
+<body>
+<div id="landing" class="hidden">
+ <div class="landCard">
+  <h1>Principles of Flight</h1>
+  <p class="note" style="margin:4px 0 0">Class games: one for every day of the course.</p>
+  <form id="joinForm"><label for="joinCode">Room code</label>
+   <div class="row2"><input id="joinCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. FLY-482"><button class="pri" type="submit">Join</button></div></form>
+  <p class="note" id="landMsg" role="status"></p>
+  <details id="hostBox"><summary>I’m the instructor: create a room for my class</summary>
+   <form id="hostForm"><label for="hostPin">Choose a PIN of 4–8 digits. You need it to open the control tower on another device.</label>
+    <div class="row2"><input id="hostPin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN"><button class="sky" type="submit">Create room</button></div></form>
+  </details>
+ </div>
+</div>
+<div id="course" class="hidden">
+ <header>
+  <h1>Principles of Flight<small>Class games</small></h1>
+  <span class="chip">Room <b id="roomTxt"></b></span>
+  <button type="button" id="qrBtn">QR code for students</button>
+ </header>
+ <main>
+  <p class="note" id="courseNote" style="margin:0 0 14px">Choose <b>Send class here</b> and every student iPad switches to that day’s game by itself. Students always join with the same QR code.</p>
+  <div class="days" id="days"></div>
+ </main>
+</div>
+<div id="joining" class="hidden" style="min-height:100dvh;display:grid;place-items:center;background:#0d2a5c;color:#fff;font-size:20px;padding:20px;text-align:center"><div><b id="joinTxt">Joining the class…</b><br><button type="button" class="linkish" id="iAmHost" style="color:#9cc4ff">I’m the instructor</button></div></div>
+<dialog id="pinDlg"><form method="dialog" id="pinForm">
+ <h2>Instructor sign-in</h2>
+ <p class="note" style="margin:6px 0 0">Enter the PIN you chose when you created this room.</p>
+ <input id="pinIn" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN">
+ <p class="note" id="pinMsg" role="status"></p>
+ <div style="display:flex;gap:8px"><button type="button" id="pinCancel">Cancel</button><button type="submit" class="sky">Open the course</button></div>
+</form></dialog>
+<div id="qrOverlay" class="hidden" role="dialog" aria-label="QR code to join">
+ <div class="qrCard"><div id="qrSvg"></div>
+  <div class="qrTxt"><h2>Scan to join the class</h2>
+   <ol><li>Open the iPad camera and scan the code.</li><li>Type your name.</li><li>You land in today’s game. No account needed.</li></ol>
+   <p style="font-size:22px;margin:8px 0">Room code <b id="qrCode" style="font-size:34px;letter-spacing:1px"></b></p>
+   <p class="note" id="qrUrl"></p>
+   <button type="button" class="pri" id="qrClose">Close</button></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<!--FB-->
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAYS=[
+ {n:1,g:'catapult',t:'Catapult',topics:['Total reaction (total aerodynamic force)','Chord line and mean camber line','Thick and thin aerofoils','Every aircraft is built for a purpose']},
+ {n:2,g:'lift',t:'Lift & Drag',topics:['Pressure fields and pressure distribution','Lift = C<sub>L</sub> × ½ρV² × S','C<sub>L</sub>: angle of attack, camber, thickness','Parasite and induced drag, C<sub>D</sub>']}
+];
+for(let n=3;n<=14;n++)DAYS.push({n,t:'Coming soon',soon:true,topics:[]});
+let current='catapult';
+function render(){
+ $('#days').innerHTML=DAYS.map(d=>d.soon?`<div class="day soon"><span class="n">Day ${d.n}</span><h2>${d.t}</h2><p class="note" style="margin:0">Tell Claude what you taught that day to add a game.</p></div>`:
+  `<div class="day ${current===d.g?'cur':''}"><span class="n">Day ${d.n}</span>${current===d.g?'<span class="here">Class is here</span>':''}<h2>${d.t}</h2><ul>${d.topics.map(t=>`<li>${t}</li>`).join('')}</ul>
+   <div class="act"><button type="button" class="pri" data-send="${d.g}" ${current===d.g?'disabled':''}>Send class here</button><a class="btn sky" href="${FB.pageUrl(d.g)}">Open control tower</a></div></div>`).join('');
+}
+$('#days').addEventListener('click',e=>{const b=e.target.closest('[data-send]');if(!b)return;FB.setCurrent(b.dataset.send).catch(()=>alert('Could not switch the class. Check the connection.'));});
+const show=id=>{for(const x of ['landing','course','joining'])$('#'+x).classList.toggle('hidden',x!==id);};
+$('#joinForm').addEventListener('submit',e=>{e.preventDefault();const c=FB.clean($('#joinCode').value);if(c.length<3){$('#landMsg').textContent='Type the room code shown on the board.';return;}FB.go(c);});
+$('#hostForm').addEventListener('submit',async e=>{e.preventDefault();const pin=$('#hostPin').value.trim();
+ if(!/^[0-9]{4,8}$/.test(pin)){$('#landMsg').textContent='The PIN must be 4 to 8 digits.';return;}
+ $('#landMsg').textContent='Creating your room…';
+ try{const code=await FB.createRoom(pin);FB.go(code);}catch(err){const m=String(err&&(err.code||'')+' '+(err.message||''));$('#landMsg').textContent=/admin-restricted|operation-not-allowed/.test(m)?'Anonymous sign-in is turned off. In the Firebase console: Authentication → Sign-in method → Add new provider → Anonymous → Enable → Save. Then reload this page.':/permission|PERMISSION/.test(m)?'The database refused the room. Publish database.rules.json in Realtime Database → Rules, then reload.':'Could not create the room. '+m;}});
+$('#iAmHost').addEventListener('click',()=>{HOLD=true;$('#pinMsg').textContent='';$('#pinIn').value='';try{$('#pinDlg').showModal();}catch(e){$('#pinDlg').setAttribute('open','');}});
+$('#pinCancel').addEventListener('click',()=>{$('#pinDlg').close();HOLD=false;if(PENDING)location.replace(PENDING);});
+$('#pinForm').addEventListener('submit',async e=>{e.preventDefault();try{await FB.becomeHost($('#pinIn').value.trim());location.reload();}catch(err){$('#pinMsg').textContent='That PIN is not right for this room.';}});
+const JOIN_URL=FB.joinUrl();
+$('#qrBtn').addEventListener('click',()=>{$('#qrOverlay').classList.remove('hidden');$('#qrUrl').textContent=JOIN_URL;$('#qrCode').textContent=FB.room;
+ try{const qr=qrcode(0,'M');qr.addData(JOIN_URL);qr.make();$('#qrSvg').innerHTML=qr.createSvgTag({cellSize:8,margin:2,scalable:true});}catch(e){$('#qrSvg').innerHTML='<p>QR unavailable: use the room code.</p>';}});
+$('#qrClose').addEventListener('click',()=>$('#qrOverlay').classList.add('hidden'));
+let HOLD=false,PENDING=null;
+(async()=>{
+ if(!FB.configured){show('landing');$('#joinForm').classList.add('hidden');$('#hostBox').classList.add('hidden');$('#landMsg').textContent=!window.firebase?'The Firebase code could not load. Check the internet connection, turn off any content blocker for this site, and reload.':'This copy is not connected to Firebase yet: its project settings are missing.';return;}
+ if(!FB.room){show('landing');return;}
+ show('joining');
+ const r=await FB.start().catch(()=>null);
+ if(!r){show('landing');$('#landMsg').textContent='Could not reach the class. Check the Wi‑Fi and reload.';return;}
+ if(r.missing){show('landing');$('#landMsg').textContent=`Room ${FB.room} was not found. Check the code.`;return;}
+ if(FB.isOwner()){show('course');$('#roomTxt').textContent=FB.room;FB.onCurrent(g=>{current=g;render();});render();return;}
+ /* students: FB follows the instructor's "current game"; this only covers the first moment */
+ FB.onCurrent(g=>{PENDING=FB.pageUrl(g);if(!HOLD)location.replace(PENDING);});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lift &amp; Drag – Principles of Flight · Day 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eef3fa,#0a101c);--panel:light-dark(#ffffff,#121b2d);--ink:light-dark(#0f1a2e,#e6edf8);--mute:light-dark(#55627a,#93a2bd);
+--line:light-dark(#d7e0ec,#24314a);--sky:light-dark(#1f6fe0,#4b8ff0);--acc:#ff5a1f;--accInk:#fff;--ok:light-dark(#178a4a,#43c47c);--warn:light-dark(#b36b00,#f0b34a);--bad:light-dark(#c8282e,#ff6b6b);
+--lift:light-dark(#178a4a,#43c47c);--drag:light-dark(#c8282e,#ff6b6b);--wt:light-dark(#334155,#cbd5e1);--thr:light-dark(#1f6fe0,#4b8ff0);
+--c1:#7c3aed;--c2:#db2777;--c3:#0891b2;--c4:#ea580c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;line-height:1.05;margin:0}
+h2{font-size:22px}h3{font-size:18px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;min-height:44px;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+button.sky{background:var(--sky);border-color:var(--sky);color:#fff}
+select{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 10px;min-height:44px;font-size:16px}
+.hidden{display:none!important}
+.note{font-size:13px;color:var(--mute)}
+.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:700}
+/* header */
+#top{position:sticky;top:0;z-index:20}
+header{background:#0d2a5c;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 12px}
+header h1{font-size:21px;flex:1 1 auto}header h1 small{font:500 12px Barlow,sans-serif;opacity:.75;margin-inline-start:8px}
+@media(max-width:900px){header h1 small{display:none}}
+header button,header a.hb{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;min-height:34px;padding:4px 10px;font-size:14px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;font-weight:600}
+header button[aria-pressed=true]{background:#fff;color:#0d2a5c}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-weight:600;background:rgba(255,255,255,.12);font-size:14px}
+.chip b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:18px;letter-spacing:.5px}
+#units{display:inline-flex}#units button{border-radius:0}#units button:first-child{border-radius:8px 0 0 8px}#units button:last-child{border-radius:0 8px 8px 0}
+#banner{background:var(--sky);color:#fff;padding:6px 12px;font-weight:600;font-size:14px}
+#banner.go{background:var(--acc)}
+/* 3D */
+#arenaWrap{position:relative;height:clamp(320px,55vh,640px);background:#9cc8f0;overflow:hidden}
+#scene{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;left:10px;top:10px;display:grid;grid-template-columns:repeat(2,auto);gap:4px 6px;pointer-events:none}
+.ins{background:rgba(9,20,40,.74);color:#fff;border-radius:10px;padding:4px 10px;min-width:104px;backdrop-filter:blur(4px)}
+.ins .k{font-size:11px;opacity:.75;text-transform:uppercase;letter-spacing:.5px}
+.ins .v{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:22px;font-weight:700;line-height:1.05}
+.ins .v small{font-size:13px;opacity:.8;font-weight:600}
+.ins .s{font-size:11.5px;opacity:.75}
+#status{position:absolute;left:10px;top:150px;max-width:calc(100% - 20px);white-space:normal!important;border-radius:12px;padding:5px 12px;font-weight:700;color:#fff;background:#178a4a;box-shadow:0 4px 18px rgba(0,0,0,.25);pointer-events:none;font-size:15px}
+#status.up{background:#1f6fe0}#status.down{background:#d9480f}#status.stall{background:#c8282e;animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+#press{position:absolute;left:10px;bottom:10px;width:min(300px,55%);background:rgba(255,255,255,.9);border-radius:12px;padding:6px 8px 4px;color:#0f1a2e}
+#press canvas{display:block;width:100%;height:120px}
+#press .t{font-size:12px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+#cams{position:absolute;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:calc(100% - min(300px,55%) - 30px)}
+#cams button{background:rgba(9,20,40,.74);color:#fff;border-color:transparent;min-height:38px;padding:4px 10px;font-size:13.5px}
+#cams button[aria-pressed=true]{background:var(--acc)}
+#legend{position:absolute;right:10px;top:10px;background:rgba(9,20,40,.74);color:#fff;border-radius:10px;padding:5px 10px;font-size:12.5px;line-height:1.5;pointer-events:none}
+#legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-inline-end:6px}
+#noGL{position:absolute;inset:0;display:none;place-items:center;color:#0d2a5c;font-weight:600;padding:20px;text-align:center}
+#ovl{position:absolute;right:12px;top:60px;width:min(420px,40%);max-height:calc(100% - 120px);overflow:auto;background:rgba(255,255,255,.95);color:#0f1a2e;border-radius:14px;padding:12px 14px}
+#ovl h3{font-size:22px;margin-bottom:6px}
+/* panel */
+main{max-width:1280px;margin:0 auto;padding:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.pv{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"task task" "eq eq" "ctl drag"}
+.pv.q{grid-template-areas:"task task" "eq drag"}.pv.q #ctl{display:none}.pv.q #chart{height:110px}
+.pv.q .eqRow{grid-template-columns:repeat(3,minmax(0,1fr))}.pv.q .eqRow .op,.pv.q .eqRow .lbl{display:none}.pv.q .eqRow .bx:last-child{grid-column:1/-1}
+#task{grid-area:task}#eq{grid-area:eq}#ctl{grid-area:ctl}#drag{grid-area:drag}
+#task h3{font-size:19px}
+.tline{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.fix{display:inline-block;border-radius:999px;background:var(--bg);border:1px solid var(--line);padding:1px 9px;font-size:13px;font-weight:600}
+.res{font-size:14px;margin-top:4px}.res.ok{color:var(--ok)}.res.bad{color:var(--bad)}
+.eqRow{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr)) auto minmax(0,1.1fr);align-items:center;gap:4px 6px;text-align:center}
+.eqRow .op{font-weight:700;color:var(--mute);font-size:18px}
+.eqRow .bx{border-radius:9px;background:var(--bg);padding:2px 4px}
+.eqRow .bx .k{font-size:11.5px;color:var(--mute);line-height:1.1}
+.eqRow .bx .v{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:20px;font-weight:700;line-height:1.1}
+.eqRow .bx .v small{font-size:12px;color:var(--mute)}
+.eqRow .lbl{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:20px;font-weight:700;text-align:start}
+.bal{display:grid;grid-template-columns:4.6em minmax(0,1fr) 7.2em;gap:3px 8px;align-items:center;margin-top:6px;font-size:13.5px}
+.bal .b{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.bal .b i{display:block;height:100%;border-radius:6px}
+.bal .v{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:17px;font-weight:700;text-align:end}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center;margin:0 0 1px;line-height:1.15}
+.ctl label{font-weight:600;font-size:14px}
+.ctl output{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:17px;font-weight:700;color:var(--sky)}
+.ctl output small{font-size:12px;color:var(--mute)}
+.ctl input{grid-column:1/-1;width:100%;height:22px;margin:0;accent-color:var(--acc)}
+.ctl.lock input{pointer-events:none;opacity:.35}.ctl.lock label::after{content:" 🔒";font-size:12px}
+.grp{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;margin:4px 0 2px}
+.dg{display:grid;grid-template-columns:7.2em minmax(0,1fr) 4.4em;gap:2px 6px;align-items:center;font-size:13px}
+.dg .b{height:11px;border-radius:5px;background:var(--line);overflow:hidden}.dg .b i{display:block;height:100%}
+.dg .v{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:16px;font-weight:700;text-align:end}
+.dg .tot{font-weight:700}
+#chart{display:block;width:100%;height:150px;margin-top:4px}
+.hint{font-size:12.5px;color:var(--mute);margin:4px 0 0;line-height:1.3}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.opts button{text-align:start;min-height:54px;font-size:16px;line-height:1.2}
+.opts button[aria-pressed=true]{border-color:var(--sky);background:color-mix(in srgb,var(--sky) 15%,var(--panel));outline:2px solid var(--sky)}
+.opts button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--panel))}
+.opts button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--panel))}
+.opts button .pc{float:inline-end;font-family:"Barlow Condensed",Barlow,sans-serif;font-size:18px;color:var(--mute)}
+.qchange{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.qchange span{border-radius:8px;background:var(--bg);border:1px solid var(--line);padding:2px 8px;font-weight:600;font-size:14px}
+.ex{margin-top:8px;font-size:14.5px}
+/* tower */
+.tgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.phases{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.phases button{flex:1 1 120px}
+.phases button[aria-current=step]{outline:3px solid var(--acc);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:start;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12.5px;color:var(--mute);font-weight:600}
+td.n{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:19px;font-weight:700}
+.qlist{display:grid;gap:6px;max-height:320px;overflow:auto}
+.qlist button{text-align:start;font-weight:500;font-size:14.5px;min-height:40px;display:flex;gap:8px;align-items:center}
+.qlist button b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:17px}
+.qlist button.cur{border-color:var(--acc);outline:2px solid var(--acc)}
+.qlist button.done::after{content:"✓ revealed";margin-inline-start:auto;font-size:12px;color:var(--ok);font-weight:700}
+.vb{display:grid;grid-template-columns:minmax(0,1fr) 3.2em;gap:2px 8px;align-items:center;margin:4px 0;font-size:14px}
+.vb .b{grid-column:1/-1;height:12px;border-radius:6px;background:var(--line);overflow:hidden}.vb .b i{display:block;height:100%;background:var(--sky)}
+.vb.ans .b i{background:var(--ok)}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;background:var(--line)}
+.tag.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.tag.bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+dialog{border:none;border-radius:18px;padding:22px;max-width:min(440px,calc(100% - 32px));background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(5,15,35,.6)}
+dialog input{width:100%;font-size:20px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);margin:12px 0}
+.linkish{background:none;border:none;color:var(--sky);text-decoration:underline;padding:8px 0;min-height:44px;font-weight:600}
+#qrOverlay{position:fixed;inset:0;z-index:50;background:rgba(5,15,35,.82);display:grid;place-items:center;padding:16px}
+.qrCard{background:#fff;color:#0f1a2e;border-radius:22px;padding:24px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;max-width:980px}
+#qrSvg{flex:0 1 min(420px,80vw);aspect-ratio:1}#qrSvg svg{width:100%;height:auto;display:block}
+.qrTxt{flex:1 1 320px}.qrTxt h2{font-size:40px;margin-bottom:8px}.qrTxt ol{font-size:19px;padding-inline-start:22px}.qrTxt .note{color:#55627a;overflow-wrap:anywhere}
+#msgBox{position:fixed;inset:0;z-index:60;background:#0d2a5c;display:grid;place-items:center;padding:20px}
+#msgBox .card{max-width:520px;font-size:17px}
+/* fit the student screen on one iPad screen */
+@media(min-width:700px) and (min-height:560px){
+ body.pilot{height:100dvh;overflow:hidden;display:grid;grid-template:"top top" auto "arena panel" minmax(0,1fr)/minmax(0,1fr) minmax(560px,56%)}
+ body.pilot #top{grid-area:top;position:static}
+ body.pilot #arenaWrap{grid-area:arena;height:auto;min-height:0}
+ body.pilot main{grid-area:panel;max-width:none;margin:0;padding:8px;overflow:auto;min-height:0}
+}
+@media(min-width:700px) and (min-height:560px) and (orientation:portrait){
+ body.pilot{grid-template:"top" auto "arena" minmax(240px,1fr) "panel" auto/minmax(0,1fr)}
+}
+@media(min-width:700px) and (min-height:560px) and (max-height:860px) and (orientation:landscape){
+ body.pilot .card{padding:7px 10px}
+ body.pilot .pv{gap:6px}
+ body.pilot #task h3{font-size:17px}
+ body.pilot #task{font-size:13.5px;line-height:1.3}
+ body.pilot .fix{font-size:12px;padding:0 7px}
+ body.pilot #chart{height:110px}
+ body.pilot .pv.q #chart{height:96px}
+ body.pilot .ctl input{height:19px}
+ body.pilot .grp{margin:2px 0 1px}
+ body.pilot .bal{margin-top:3px}
+ body.pilot .opts{gap:6px;margin-top:6px}body.pilot .opts button{min-height:44px;font-size:15px}
+}
+@media(max-width:699px){.pv{grid-template-columns:minmax(0,1fr);grid-template-areas:"task" "eq" "ctl" "drag"}.eqRow{grid-template-columns:repeat(3,minmax(0,1fr))}.eqRow .op,.eqRow .lbl{display:none}#cams{max-width:100%}#press{display:none}}
+body.present main,body.present #banner{display:none}
+body.present #arenaWrap{height:calc(100dvh - var(--hh,48px))}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="top">
+<header>
+ <h1>Lift &amp; Drag<small>Principles of Flight · Day 2</small></h1>
+ <span class="chip hidden" id="roomChip">Room <b id="roomTxt"></b></span>
+ <span class="chip" id="phaseChip">Loading…</span>
+ <span id="units" role="group" aria-label="Units"><button type="button" data-u="kt" aria-pressed="true">kt · kg</button><button type="button" data-u="si" aria-pressed="false">m/s · N</button></span>
+ <button id="who" type="button">Pilot: —</button>
+ <button id="fsBtn" type="button" class="hidden" aria-pressed="false">⛶ <span>Full screen</span></button>
+ <span id="viewTabs" class="hidden" role="group" aria-label="View"><button type="button" id="tabTower" aria-pressed="true">Control tower</button><button type="button" id="tabPilot" aria-pressed="false">As pilot</button></span>
+ <a class="hb hidden" id="courseBtn" href="./">Course</a>
+</header>
+<div id="banner"><span id="bannerTxt">Connecting to the class…</span></div>
+</div>
+<div id="arenaWrap">
+ <canvas id="scene" aria-label="3D view of a light aircraft in flight, with the forces lift, weight, drag and thrust"></canvas>
+ <div id="noGL">The 3D view did not load on this device. The numbers still work.</div>
+ <div id="hud">
+  <div class="ins"><div class="k">Airspeed</div><div class="v" id="hV">–</div><div class="s" id="hV2"></div></div>
+  <div class="ins"><div class="k">Altitude</div><div class="v" id="hA">–</div><div class="s" id="hA2"></div></div>
+  <div class="ins"><div class="k">Vertical speed</div><div class="v" id="hVS">–</div><div class="s" id="hVS2"></div></div>
+  <div class="ins"><div class="k">Angle of attack</div><div class="v" id="hAoA">–</div><div class="s" id="hAoA2"></div></div>
+ </div>
+ <div id="status">Level flight</div>
+ <div id="legend"><div><i style="background:#22c55e"></i>Lift</div><div><i style="background:#334155;outline:1px solid #fff"></i>Weight</div><div><i style="background:#ef4444"></i>Drag ×4</div><div><i style="background:#3b82f6"></i>Thrust ×4</div></div>
+ <div id="press"><div class="t"><span>Pressure distribution</span><span style="font-weight:500"><span style="color:#1f6fe0">■</span> suction <span style="color:#d9480f">■</span> pressure</span></div><canvas id="pressCv" aria-label="Wing section with pressure arrows"></canvas></div>
+ <div id="cams" role="group" aria-label="Camera">
+  <button type="button" data-cam="side" aria-pressed="true">Side</button>
+  <button type="button" data-cam="chase">Chase</button>
+  <button type="button" data-cam="front">Front</button>
+  <button type="button" data-cam="above">Above</button>
+  <button type="button" id="pressBtn" aria-pressed="true">Pressure</button>
+  <button type="button" id="presentBtn" class="hidden" aria-pressed="false">Present</button>
+  <button type="button" id="qrBtn2" class="hidden">QR</button>
+ </div>
+ <div id="ovl" class="hidden"></div>
+</div>
+<main>
+<section id="pilotView">
+ <div class="pv">
+  <div class="card" id="task"></div>
+  <div class="card" id="eq">
+   <div class="eqRow">
+    <span class="lbl">Lift&nbsp;=</span>
+    <div class="bx"><div class="k">C<sub>L</sub></div><div class="v" id="eCL">–</div></div>
+    <div class="bx"><div class="k">½ρV² (dyn. pressure)</div><div class="v" id="eQ">–</div></div>
+    <div class="bx"><div class="k">S (wing area)</div><div class="v" id="eS">–</div></div>
+    <span class="op">=</span>
+    <div class="bx"><div class="k">Lift L</div><div class="v" id="eL">–</div></div>
+   </div>
+   <div class="bal">
+    <span style="color:var(--lift);font-weight:700">Lift</span><div class="b"><i id="bL" style="background:var(--lift)"></i></div><span class="v" id="bLv">–</span>
+    <span style="font-weight:700">Weight</span><div class="b"><i id="bW" style="background:var(--wt)"></i></div><span class="v" id="bWv">–</span>
+   </div>
+  </div>
+  <div class="card" id="ctl"><div id="ctls"></div><p class="hint" id="hint"></p></div>
+  <div class="card" id="drag">
+   <div class="tline" style="justify-content:space-between"><b>Drag = C<sub>D</sub> × ½ρV² × S</b><span class="note">C<sub>D</sub> <b class="num" id="eCD" style="font-size:17px;color:var(--ink)">–</b> · L/D <b class="num" id="eLD" style="font-size:17px;color:var(--ink)">–</b></span></div>
+   <div class="grp">Parasite drag</div>
+   <div class="dg" id="dgP"></div>
+   <div class="grp">Induced drag</div>
+   <div class="dg" id="dgI"></div>
+   <canvas id="chart" aria-label="Drag against airspeed in level flight: parasite, induced and total drag"></canvas>
+  </div>
+ </div>
+</section>
+<section id="towerView" class="hidden">
+ <div class="tgrid">
+  <div class="card">
+   <h2>Lesson flow</h2>
+   <div class="phases" id="phaseBtns">
+    <button type="button" data-ph="lab">1 · Free lab</button>
+    <button type="button" data-ph="mission">2 · Mission</button>
+    <button type="button" data-ph="predict">3 · Predict</button>
+    <button type="button" data-ph="results">4 · Results</button>
+   </div>
+   <div class="row"><button type="button" class="sky" id="qrBtn">QR code for students</button><button type="button" id="newRound">New round (clears everything)</button></div>
+   <p class="note" id="towerNote"></p>
+  </div>
+  <div class="card">
+   <h2>Mission</h2>
+   <div class="row" style="margin:8px 0"><select id="mSel" aria-label="Mission"></select><button type="button" class="pri" id="mGo">Send mission</button></div>
+   <p class="note" id="mInfo"></p>
+   <div id="mBoard"></div>
+  </div>
+  <div class="card">
+   <h2>Predict before you see</h2>
+   <p class="note">Tap a question to send it to every iPad. When the votes are in, reveal: the aircraft shows the answer.</p>
+   <div class="qlist" id="qList"></div>
+   <div id="qLive" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+   <h2>Class</h2>
+   <div id="roster"></div>
+  </div>
+ </div>
+</section>
+</main>
+
+<dialog id="nameDlg"><form method="dialog" id="nameForm">
+ <h2>What’s your name, pilot?</h2>
+ <p class="note" style="margin:6px 0 0">It appears on the mission leaderboard.</p>
+ <input id="nameIn" maxlength="20" autocomplete="off" placeholder="e.g. Maria K.">
+ <button type="submit" class="pri" style="width:100%">Start flying</button>
+ <button type="button" class="linkish" id="iAmHost">I’m the instructor</button>
+</form></dialog>
+<dialog id="pinDlg"><form method="dialog" id="pinForm">
+ <h2>Instructor sign-in</h2>
+ <p class="note" style="margin:6px 0 0">Enter the PIN you chose when you created this room.</p>
+ <input id="pinIn" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN">
+ <p class="note" id="pinMsg" role="status"></p>
+ <div class="row"><button type="button" id="pinCancel">Cancel</button><button type="submit" class="sky">Open control tower</button></div>
+</form></dialog>
+<div id="qrOverlay" class="hidden" role="dialog" aria-label="QR code to join">
+ <div class="qrCard"><div id="qrSvg"></div>
+  <div class="qrTxt"><h2>Scan to join the class</h2>
+   <ol><li>Open the iPad camera and scan the code.</li><li>Type your name.</li><li>The page opens today’s game. No account needed.</li></ol>
+   <p style="font-size:22px;margin:8px 0">Room code <b id="qrCode" style="font-size:34px;letter-spacing:1px"></b></p>
+   <p class="note" id="qrUrl"></p>
+   <button type="button" class="pri" id="qrClose">Close</button></div></div>
+</div>
+<div id="msgBox" class="hidden"><div class="card" id="msgTxt"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script>
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyB7Hx_NBTjsE0DukTfS_V2QznbS3dORjHg",
+  authDomain: "performance-interactive.firebaseapp.com",
+  databaseURL: "https://performance-interactive-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "performance-interactive",
+  storageBucket: "performance-interactive.firebasestorage.app",
+  messagingSenderId: "86545382601",
+  appId: "1:86545382601:web:6e5098fb96e3a4f6356118",
+  measurementId: "G-TK1VQG8395"
+};
+</script>
+<script>window.BUILD_ID="6cb47d61a3";window.GAME="lift";</script>
+<script>
+/* Firebase connector shared by every page of the platform.
+   window.GAME names the page: 'home', 'catapult' (Day 1), 'lift' (Day 2) ...
+   Each game keeps its data under rooms/{CODE}/games/{GAME}/ (Day 1 keeps its original paths).
+   It presents the same small db/user API the games were written against (window.claude.use). */
+window.FB=(()=>{
+ const cfg=window.FIREBASE_CONFIG||{},qs=new URLSearchParams(location.search);
+ const GAME=window.GAME||'catapult';
+ const PAGES={home:'./',catapult:'catapult.html',lift:'lift.html'};
+ const clean=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,12);
+ const room=clean(qs.get('room'));
+ const configured=!!(window.firebase&&cfg.apiKey&&!/PASTE/.test(cfg.apiKey+cfg.databaseURL));
+ let uid=null,owner=false;
+ const hosts=()=>{try{return JSON.parse(localStorage.getItem('cat.hosts')||'{}')}catch(e){return {}}};
+ const saveHost=(code,pin)=>{try{const h=hosts();h[code]=pin;localStorage.setItem('cat.hosts',JSON.stringify(h))}catch(e){}};
+ if(configured){firebase.initializeApp(cfg);
+  if(cfg.emulator){firebase.auth().useEmulator(cfg.emulator.auth);firebase.database().useEmulator(cfg.emulator.host,cfg.emulator.dbPort);}}
+ const R=p=>firebase.database().ref(p);
+ async function signIn(){if(uid)return uid;const c=await firebase.auth().signInAnonymously();uid=c.user.uid;return uid;}
+ async function claim(code,pin){await R(`rooms/${code}/claims/${uid}`).set(String(pin));saveHost(code,String(pin));return true;}
+ function newCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ',w=L[Math.random()*24|0]+L[Math.random()*24|0]+L[Math.random()*24|0];return w+'-'+String(100+Math.random()*900|0);}
+ async function createRoom(pin){
+  await signIn();
+  for(let i=0;i<6;i++){const code=newCode();
+   try{await R(`rooms/${code}/secret/pin`).set(String(pin));}catch(e){continue;}
+   await claim(code,pin);
+   await R(`rooms/${code}/session/live`).set({phase:'lobby',round:1,practiceEnd:0,practiceMin:5,mission:'dist',wind:0,dens:0,turb:false,thermal:false,created:Date.now()});
+   return code;}
+  throw new Error('Could not create a room');
+ }
+ const docSnap=(id,v)=>({id,exists:v!=null,data:()=>v==null?undefined:v,metadata:{fromCache:false,hasPendingWrites:false}});
+ const err=e=>({code:/permission/i.test(String(e&&e.message||e))?'invalid_argument':'unavailable',message:String(e&&e.message||e)});
+ const base=p=>`rooms/${room}/`+(GAME==='catapult'||GAME==='home'?'':`games/${GAME}/`)+p;
+ const db={
+  doc:p=>({set:d=>R(base(p)).set(JSON.parse(JSON.stringify(d))).catch(e=>{throw err(e)}),
+   update:d=>R(base(p)).update(JSON.parse(JSON.stringify(d))).catch(e=>{throw err(e)}),
+   get:async()=>docSnap(p.split('/').pop(),(await R(base(p)).get()).val()),
+   onSnapshot:(n,e)=>{const h=s=>n(docSnap(p.split('/').pop(),s.val()));R(base(p)).on('value',h,x=>e&&e(err(x)));return()=>R(base(p)).off('value',h);}}),
+  collection:p=>({onSnapshot:(n,e)=>{const h=s=>{const v=s.val()||{},docs=Object.keys(v).map(k=>docSnap(k,v[k]));n({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false},docChanges:()=>[]});};
+   R(base(p)).on('value',h,x=>e&&e(err(x)));return()=>R(base(p)).off('value',h);}})
+ };
+ const pageUrl=g=>(PAGES[g]||'./')+'?room='+encodeURIComponent(room);
+ let ready=null;
+ function start(){
+  if(ready)return ready;
+  ready=(async()=>{
+   await signIn();
+   const ses=await R(`rooms/${room}/session/live`).get().catch(()=>null);
+   if(!ses||!ses.exists())return {missing:true};
+   const pin=hosts()[room];
+   if(pin){try{await claim(room,pin);owner=true;}catch(e){owner=false;}}
+   /* students follow the instructor to "today's game" */
+   if(GAME!=='home')R(`rooms/${room}/platform/current`).on('value',s=>{const g=s.val()||'catapult';
+    if(!owner&&g!==GAME&&PAGES[g])location.replace(pageUrl(g));});
+   return {ok:true};
+  })();
+  return ready;
+ }
+ if(configured&&room){
+  window.claude={use:async name=>{let r;try{r=await start();}catch(e){return null;}if(!r.ok)return null;
+   if(name==='db')return db;
+   if(name==='user')return {id:async()=>uid,isOwner:async()=>owner,can:async()=>true,canEdit:async()=>owner};
+   return null;}};
+ }
+ const dir=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
+ return {configured,room,start,createRoom,GAME,PAGES,pageUrl,
+  isOwner:()=>owner,
+  local:!/^https?:$/.test(location.protocol)||/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname),
+  joinUrl:()=>(/^https?:$/.test(location.protocol)?dir():'https://performancecatapult.netlify.app/')+'?room='+encodeURIComponent(room),
+  go:code=>{location.href='./?room='+encodeURIComponent(clean(code));},
+  setCurrent:g=>R(`rooms/${room}/platform/current`).set(g),
+  onCurrent:cb=>R(`rooms/${room}/platform/current`).on('value',s=>cb(s.val()||'catapult')),
+  async becomeHost(pin){await signIn();await claim(room,pin);},
+  clean};
+})();
+</script>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('lift.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('lift.'+k,JSON.stringify(v))}catch(e){}}};
+const fmt=(v,d=0)=>(+v).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+/* =========================================================
+   PHYSICS: a light training aircraft in steady flight
+   ========================================================= */
+const AIR=(()=>{
+ const G=9.81,KT=.514444,FT=.3048,AR=7.5,EOS=.8,KIND=1/(Math.PI*EOS*AR),RAD=Math.PI/180;
+ const CLA=2*Math.PI/(1+2/AR)*RAD;              // lift-curve slope of the finite wing, per degree
+ const rhoAt=ft=>{const h=Math.max(0,ft*FT),T=288.15-.0065*h;return 1.225*Math.pow(T/288.15,4.2559);};
+ function wing(d){
+  const t=d.thick/100,c=d.camber;
+  const a0L=-c*(.75+.8*.4);                       // a cambered wing lifts already at 0°
+  const acrit=(t<.15?8+(t-.04)/.11*7:15-(t-.15)/.09*2.5)+c*.25; // thin aerofoils stall earlier
+  const clmax=CLA*(acrit-a0L),drop=.5-1.5*t;      // thin: sharp stall, thick: gentle stall
+  return {t,c,a0L,acrit,clmax,drop};
+ }
+ const cl=(w,a)=>{if(a<=w.acrit)return CLA*(a-w.a0L);const o=a-w.acrit;return w.clmax*(1-w.drop*Math.min(1,o/3))-.01*Math.max(0,o-3);};
+ const aoaFor=(w,CL)=>CL/CLA+w.a0L;
+ /* everything at one flight condition: d = {aoa, camber, thick, V (kt), S (m²), alt (ft), m (kg)} */
+ function solve(d){
+  const w=wing(d),rho=rhoAt(d.alt),V=d.V*KT,q=.5*rho*V*V,S=d.S,W=d.m*G;
+  const CL=cl(w,d.aoa);
+  const Cf=.0042,Swet=2.05*S+25+9;
+  const cdSkin=Cf*Swet/S;                                           // skin friction: all wetted surfaces
+  const FF=1+2*w.t+60*w.t**4,CLd=.11*w.c;
+  let cdForm=Cf*2.05*(FF-1)+.06/S+.01*(CL-CLd)**2;                   // form (pressure) drag: thickness, fuselage, gear
+  const on=d.aoa-(w.acrit-3);if(on>0)cdForm+=.004*on*on;              // separation starts before the stall
+  if(d.aoa>w.acrit)cdForm+=.06+.02*(d.aoa-w.acrit);
+  const cdInt=.04/S;                                                 // interference: where parts meet
+  const cdInd=KIND*CL*CL;                                            // induced: the price of lift
+  const CD=cdSkin+cdForm+cdInt+cdInd;
+  return {w,rho,V,q,S,W,CL,CD,L:CL*q*S,D:CD*q*S,cdSkin,cdForm,cdInt,cdInd,
+   Dskin:cdSkin*q*S,Dform:cdForm*q*S,Dint:cdInt*q*S,Dind:cdInd*q*S,stalled:d.aoa>w.acrit,margin:w.acrit-d.aoa,LD:CL/CD};
+ }
+ /* angle of attack for level flight (lift = weight) at this speed, or null if the wing cannot make it */
+ function levelAoA(d){const w=wing(d),rho=rhoAt(d.alt),V=d.V*KT,CL=d.m*G/(.5*rho*V*V*d.S);if(CL>w.clmax)return null;return aoaFor(w,CL);}
+ /* pressure coefficient on the section (simplified thin-aerofoil picture) */
+ function cp(d,x,upper){
+  const w=wing(d),a=(d.aoa)*RAD,xs=Math.max(x,.004);
+  const ct=2.4*w.t*Math.pow(4*xs*(1-xs),.7);                         // thickness: suction on both sides
+  const ca=Math.min(5,2*a*Math.sqrt((1-xs)/(xs+.01)));                // angle of attack: peak at the leading edge
+  const cc=16*(w.c/100)*Math.sqrt(xs*(1-xs));                         // camber: load spread along the chord
+  if(upper){if(d.aoa>w.acrit){const s=Math.min(1,(d.aoa-w.acrit)/3);return -(ct+cc+ca)*(1-s)+(-.55)*s;}return Math.max(-6,-(ct+ca+cc));}
+  return Math.min(1,-ct+ca+cc);
+ }
+ return {G,KT,FT,AR,RAD,CLA,rhoAt,wing,cl,solve,levelAoA,cp};
+})();
+
+/* NACA 4-digit section, max camber at 40 % chord */
+function naca(camber,thick,N=36){
+ const m=camber/100,p=.4,t=thick/100,up=[],lo=[];
+ for(let i=0;i<=N;i++){const b=i/N*Math.PI,x=(1-Math.cos(b))/2;
+  const yt=5*t*(.2969*Math.sqrt(x)-.126*x-.3516*x*x+.2843*x**3-.1036*x**4);
+  let yc=0,dy=0;if(m>0){if(x<p){yc=m/(p*p)*(2*p*x-x*x);dy=2*m/(p*p)*(p-x);}else{yc=m/((1-p)**2)*((1-2*p)+2*p*x-x*x);dy=2*m/((1-p)**2)*(p-x);}}
+  const th=Math.atan(dy);up.push([x-yt*Math.sin(th),yc+yt*Math.cos(th),x]);lo.push([x+yt*Math.sin(th),yc-yt*Math.cos(th),x]);}
+ return {up,lo};
+}
+
+/* =========================================================
+   CONTENT: missions and prediction questions
+   ========================================================= */
+const MISSIONS=[
+ {id:'cruise',n:'Economy cruise',goal:'Fly straight and level (lift = weight) with the least total drag.',fixed:{m:1000,alt:2000,V:100},score:'D'},
+ {id:'slow',n:'Slow flight',goal:'Fly straight and level as slowly as you can, at least 2° below the critical angle.',fixed:{m:1000,alt:1000},score:'V'},
+ {id:'high',n:'Hot and high',goal:'A mountain airfield: thinner air. Fly level with the least drag.',fixed:{m:1000,alt:8000,V:90},score:'D'},
+ {id:'heavy',n:'Heavy cargo',goal:'The aircraft is loaded to 1,400 kg. Fly level with the least drag.',fixed:{m:1400,alt:2000,V:100},score:'D'},
+ {id:'fast',n:'Fast cruise',goal:'At 150 kt, fly level with the least drag.',fixed:{m:1000,alt:4000,V:150},score:'D'},
+ {id:'vmd',n:'Minimum drag speed',goal:'The wing is fixed. Find the speed and angle of attack that give level flight with the least drag.',fixed:{m:1000,alt:2000,S:16,camber:2,thick:12},score:'D'}
+];
+const MIS=Object.fromEntries(MISSIONS.map(m=>[m.id,m]));
+const LEVEL_TOL=.03;
+const Q=[
+ {id:'v2',q:'The airspeed doubles, from 60 kt to 120 kt. Nothing else changes. What happens to the lift?',base:{aoa:10,V:60,alt:1000},after:{V:120},opts:['It doubles (×2)','It becomes four times bigger (×4)','It stays the same','It halves'],ans:1,
+  ex:'Lift = C<sub>L</sub> × ½ρV² × S. Lift depends on the <b>square</b> of the speed: twice the speed gives four times the lift. With lift far above weight, the aircraft climbs.'},
+ {id:'rho',q:'The aircraft climbs from 1,000 ft to 18,000 ft, where the air density is only about half. Same speed and angle of attack. What happens to the lift?',base:{aoa:2.3,V:100,alt:1000},after:{alt:18000},opts:['It roughly halves','It doubles','It stays the same','It drops to zero'],ans:0,
+  ex:'Lift is proportional to the air density ρ. Thinner air: less lift at the same speed and angle of attack. Lift is now below weight, so the aircraft descends. To fly level up high you need more speed or a bigger angle of attack.'},
+ {id:'area',q:'The wing area doubles, from 12 m² to 24 m². Same speed and angle of attack. What happens to the lift?',base:{aoa:5,V:90,alt:1000,S:12,m:900},after:{S:24},opts:['It doubles (×2)','It becomes four times bigger (×4)','It halves','It stays the same'],ans:0,
+  ex:'Lift is directly proportional to the wing area S: twice the area, twice the lift. (A bigger wing also has more skin friction drag.)'},
+ {id:'aoa',q:'The angle of attack increases from 2° to 6°, still below the critical angle. What happens to the lift coefficient C<sub>L</sub>?',base:{aoa:2,V:100,alt:2000},after:{aoa:6},opts:['C<sub>L</sub> increases','C<sub>L</sub> decreases','C<sub>L</sub> stays the same','The wing stalls'],ans:0,
+  ex:'Below the critical angle, C<sub>L</sub> grows in proportion to the angle of attack. More lift than weight: the aircraft climbs.'},
+ {id:'stall',q:'The angle of attack increases from 12° to 18°. What happens?',base:{aoa:12,V:70,alt:2000},after:{aoa:18},opts:['Lift keeps increasing','The airflow separates: C<sub>L</sub> drops and drag rises sharply','Drag falls to zero','Nothing changes'],ans:1,
+  ex:'Beyond the critical angle the airflow separates from the upper surface: the suction collapses, C<sub>L</sub> drops and form drag shoots up. That is the stall. The aircraft sinks.'},
+ {id:'camber',q:'At the same angle of attack (2°), the camber increases from 0 % to 6 %. What happens to the lift?',base:{aoa:2,camber:0,V:100,alt:2000},after:{camber:6},opts:['It increases','It decreases','It stays the same','It becomes zero'],ans:0,
+  ex:'Camber makes the zero-lift angle negative: at the same angle of attack a cambered aerofoil has a bigger C<sub>L</sub>. A symmetrical aerofoil gives no lift at 0°.'},
+ {id:'peak',q:'The angle of attack increases from 2° to 10°. Where does the suction peak on the upper surface go?',base:{aoa:2,V:100,alt:2000},after:{aoa:10},opts:['Forward, closer to the leading edge, and it gets stronger','Back, towards the trailing edge','It stays where it was','It moves to the lower surface'],ans:0,
+  ex:'Watch the pressure diagram: as the angle of attack grows, the suction near the leading edge grows sharply. The centre of pressure moves forward (until the stall).'},
+ {id:'ind',q:'In level flight the aircraft slows from 120 kt to 65 kt, raising the angle of attack to keep lift = weight. What happens to the induced drag?',base:{V:120,alt:2000,level:true},after:{V:65,level:true},opts:['It increases','It decreases','It stays the same','It disappears'],ans:0,
+  ex:'Induced drag grows with C<sub>L</sub>²: flying slowly needs a big C<sub>L</sub>, so induced drag is largest at low speed (it varies about as 1/V²).'},
+ {id:'par',q:'In level flight the speed doubles, from 70 kt to 140 kt. Roughly what happens to the parasite drag?',base:{V:70,alt:2000,level:true},after:{V:140,level:true},opts:['It doubles (×2)','It becomes about four times bigger (×4)','It stays the same','It halves'],ans:1,
+  ex:'Parasite drag (skin friction, form, interference) follows ½ρV²: twice the speed, about four times the parasite drag.'},
+ {id:'thick',q:'The aerofoil gets thicker, from 9 % to 18 %. What happens to the critical angle (stall angle)?',base:{aoa:6,thick:9,V:90,alt:2000},after:{thick:18},opts:['It gets bigger: the stall comes later and gentler','It gets smaller','It does not change','The wing can no longer stall'],ans:0,
+  ex:'A thicker aerofoil with a rounded leading edge keeps the flow attached to a bigger angle of attack and stalls more gently. The price: more form drag.'},
+ {id:'lw',q:'Speed, density and angle of attack stay the same, but the aircraft is loaded from 1,000 kg to 1,300 kg. What does it do?',base:{V:100,alt:3000,level:true},after:{m:1300},opts:['It climbs','It descends','It flies level','It speeds up'],ans:1,
+  ex:'Weight is now bigger than lift, so the aircraft accelerates downwards and descends. To fly level again it needs more lift: more speed or a bigger angle of attack.'},
+ {id:'low',q:'At which speed is induced drag the biggest part of the total drag?',base:{V:130,alt:2000,level:true},after:{V:60,level:true},opts:['At low speed','At high speed','It is always the same share','Only in a dive'],ans:0,
+  ex:'At low speed the wing needs a big C<sub>L</sub>, so induced drag dominates. At high speed parasite drag dominates. The total is lowest where the two are about equal: the minimum drag speed.'}
+];
+const QM=Object.fromEntries(Q.map(q=>[q.id,q]));
+
+/* =========================================================
+   STATE
+   ========================================================= */
+const DEF={aoa:3,camber:2,thick:12,V:100,S:16,alt:2000,m:1000};
+const CTL=[
+ {k:'aoa',l:'Angle of attack',min:-4,max:20,step:.5,g:'w',h:'The angle between the chord line and the relative airflow. Below the critical angle, C<sub>L</sub> rises with it.'},
+ {k:'camber',l:'Camber',min:0,max:6,step:1,g:'w',h:'Maximum camber, % of chord. Camber gives lift even at 0° and raises C<sub>L</sub> at every angle.'},
+ {k:'thick',l:'Thickness',min:6,max:21,step:1,g:'w',h:'Maximum thickness, % of chord. Thick: higher critical angle and gentler stall, but more form drag.'},
+ {k:'V',l:'Airspeed',min:40,max:180,step:1,g:'f',h:'Lift and drag grow with V²: twice the speed, four times the force.'},
+ {k:'S',l:'Wing area',min:10,max:24,step:.5,g:'f',h:'Lift grows in proportion to the wing area. A bigger wing has more skin friction drag.'},
+ {k:'alt',l:'Altitude',min:500,max:18000,step:500,g:'f',h:'Higher up the air is thinner (smaller ρ): less lift and less drag at the same speed.'},
+ {k:'m',l:'Mass',min:600,max:1500,step:10,g:'f',h:'Weight W = m × g. In level flight the lift must equal the weight.'}
+];
+const DEFS={phase:'lab',round:1,mission:'cruise',q:null,open:false,revealed:{}};
+const ST={db:null,me:null,owner:false,solo:true,session:{...DEFS},pilots:new Map(),mine:null,view:'pilot',callsign:LS.get('callsign',''),sessionLoaded:false,pilotsLoaded:false,present:false,units:LS.get('units','kt'),pressure:true,lastRes:null};
+let D={...DEF,...LS.get('design',{})};if(D.alt<500)D.alt=500;
+
+/* units */
+const U=()=>ST.units;
+const uV=kt=>U()==='kt'?[fmt(kt)+' <small>kt</small>',fmt(kt*AIR.KT,1)+' m/s']:[fmt(kt*AIR.KT,1)+' <small>m/s</small>',fmt(kt)+' kt'];
+const uAlt=ft=>U()==='kt'?[fmt(ft)+' <small>ft</small>',fmt(ft*AIR.FT)+' m']:[fmt(ft*AIR.FT)+' <small>m</small>',fmt(ft)+' ft'];
+const uVS=ms=>U()==='kt'?[(ms>=0?'+':'−')+fmt(Math.abs(ms)*196.85)+' <small>ft/min</small>',(ms>=0?'+':'−')+fmt(Math.abs(ms),1)+' m/s']:[(ms>=0?'+':'−')+fmt(Math.abs(ms),1)+' <small>m/s</small>',(ms>=0?'+':'−')+fmt(Math.abs(ms)*196.85)+' ft/min'];
+const uF=N=>U()==='kt'?fmt(N)+' N <small>≈ '+fmt(N/AIR.G)+' kg</small>':fmt(N)+' <small>N</small>';
+const uFs=N=>U()==='kt'?fmt(N)+' N':fmt(N)+' N';
+const ctlVal=(c,v)=>({aoa:fmt(v,1)+' <small>°</small>',camber:fmt(v)+' <small>%</small>',thick:fmt(v)+' <small>%</small>',V:uV(v)[0],S:fmt(v,1)+' <small>m²</small>',alt:uAlt(v)[0],m:fmt(v)+' <small>kg</small>'}[c.k]);
+
+/* the configuration that is actually flying on this screen */
+function pilotPhase(){return ST.solo?'lab':ST.session.phase;}
+function curQ(){const s=ST.session;return s.phase==='predict'&&s.q?QM[s.q]:null;}
+function qDesign(q,revealed){
+ const d={...DEF,...q.base,...(revealed?q.after:{})};
+ if((revealed?(q.after.level??q.base.level):q.base.level)){const a=AIR.levelAoA(d);if(a!=null)d.aoa=Math.round(a*10)/10;}
+ return d;
+}
+function leaderDesign(){const b=board(ST.session.mission);return b[0]?b[0].best.design:null;}
+function eff(){
+ const ph=pilotPhase(),q=curQ();
+ if(q)return qDesign(q,!!ST.session.revealed?.[q.id]);
+ if(ST.view==='tower'&&ST.owner&&!ST.solo&&(ph==='mission'||ph==='results')){const ld=leaderDesign();if(ld)return {...DEF,...ld};}
+ if(ph==='mission'){const m=MIS[ST.session.mission];return {...D,...(m?m.fixed:{})};}
+ return {...D};
+}
+function lockedKeys(){
+ const ph=pilotPhase();
+ if(curQ())return CTL.map(c=>c.k);
+ if(ph==='mission'){const m=MIS[ST.session.mission];return m?Object.keys(m.fixed):[];}
+ if(ph==='results')return CTL.map(c=>c.k);
+ return [];
+}
+
+/* =========================================================
+   CONTROLS AND READOUTS
+   ========================================================= */
+$('#ctls').innerHTML=`<div class="grp">Wing: what sets C<sub>L</sub></div>`+CTL.filter(c=>c.g==='w').map(ctlHTML).join('')+`<div class="grp">Flight: ½ρV² and S</div>`+CTL.filter(c=>c.g==='f').map(ctlHTML).join('');
+function ctlHTML(c){return `<div class="ctl" id="w_${c.k}"><label for="c_${c.k}">${c.l}</label><output id="o_${c.k}"></output><input type="range" id="c_${c.k}" min="${c.min}" max="${c.max}" step="${c.step}"></div>`;}
+const HINT0='Change one thing at a time and watch the aircraft, the lift equation and the drag.';
+$('#hint').innerHTML=HINT0;
+for(const c of CTL){
+ const el=$('#c_'+c.k);
+ el.addEventListener('input',()=>{if(lockedKeys().includes(c.k))return;D[c.k]=+el.value;LS.set('design',D);showHint(c);syncCtl();});
+ for(const ev of ['pointerdown','focus'])el.addEventListener(ev,()=>showHint(c));
+}
+function showHint(c){$('#hint').innerHTML=`<b>${c.l}.</b> ${c.h}`;}
+function syncCtl(){
+ const d=eff(),lk=lockedKeys();
+ for(const c of CTL){const el=$('#c_'+c.k);if(document.activeElement!==el||lk.includes(c.k))el.value=d[c.k];
+  $('#o_'+c.k).innerHTML=ctlVal(c,d[c.k]);$('#w_'+c.k).classList.toggle('lock',lk.includes(c.k));el.disabled=lk.includes(c.k);}
+ SIM.setTarget(d);renderNumbers();
+}
+let lastNum=0;
+function renderNumbers(){
+ const d=eff(),r=AIR.solve(d);ST.lastRes=r;
+ $('#eCL').textContent=fmt(r.CL,2);
+ $('#eQ').innerHTML=fmt(r.q)+' <small>Pa</small>';
+ $('#eS').innerHTML=fmt(r.S,1)+' <small>m²</small>';
+ $('#eL').innerHTML=uF(r.L);
+ const mx=Math.max(r.L,r.W)*1.08;
+ $('#bL').style.width=Math.max(0,Math.min(100,r.L/mx*100))+'%';$('#bW').style.width=(r.W/mx*100)+'%';
+ $('#bLv').innerHTML=uFs(r.L);$('#bWv').innerHTML=uFs(r.W);
+ $('#eCD').textContent=fmt(r.CD,4);$('#eLD').textContent=r.CL>0?fmt(r.LD,1):'–';
+ const tot=r.D,parts=[['Skin friction',r.Dskin,'var(--c3)'],['Form (pressure)',r.Dform,'var(--c1)'],['Interference',r.Dint,'var(--c2)']],mxD=Math.max(tot,1);
+ $('#dgP').innerHTML=parts.map(p=>`<span>${p[0]}</span><div class="b"><i style="width:${p[1]/mxD*100}%;background:${p[2]}"></i></div><span class="v">${fmt(p[1])} N</span>`).join('');
+ $('#dgI').innerHTML=`<span>Induced</span><div class="b"><i style="width:${r.Dind/mxD*100}%;background:var(--c4)"></i></div><span class="v">${fmt(r.Dind)} N</span><span class="tot">Total drag</span><div class="b"><i style="width:100%;background:var(--drag)"></i></div><span class="v" style="color:var(--drag)">${fmt(tot)} N</span>`;
+ drawChart(d,r);drawPressure(d);
+}
+
+/* drag-versus-speed chart for level flight at this weight, altitude and wing */
+function cssv(v){const p=cssv.p||(cssv.p=Object.assign(document.body.appendChild(document.createElement('i')),{hidden:true}));p.style.color=`var(${v})`;return getComputedStyle(p).color;}
+function drawChart(d,r){
+ const cv=$('#chart'),dpr=Math.min(devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
+ cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+ const pts=[];for(let v=40;v<=180;v+=2){const a=AIR.levelAoA({...d,V:v});if(a==null)continue;const s=AIR.solve({...d,V:v,aoa:a});if(s.stalled)continue;pts.push([v,s.Dskin+s.Dform+s.Dint,s.Dind,s.D]);}
+ const L=34,R=8,T=14,B=20,ink=cssv('--mute');
+ c.font='11px Barlow, sans-serif';c.fillStyle=ink;c.strokeStyle=cssv('--line');c.lineWidth=1;
+ if(!pts.length){c.fillText('No level flight possible with this wing and weight.',L,H/2);return;}
+ const ymax=Math.min(Math.max(...pts.map(p=>p[3]))*1.05,Math.max(r.D*1.3,pts.reduce((m,p)=>Math.min(m,p[3]),1e9)*3.2));
+ const X=v=>L+(v-40)/140*(W-L-R),Y=n=>T+(1-Math.min(n,ymax)/ymax)*(H-T-B);
+ c.beginPath();c.moveTo(L,T);c.lineTo(L,H-B);c.lineTo(W-R,H-B);c.stroke();
+ for(const v of [60,100,140,180]){c.fillText(U()==='kt'?v+' kt':fmt(v*AIR.KT)+' m/s',X(v)-12,H-5);}
+ c.save();c.translate(10,H/2+16);c.rotate(-Math.PI/2);c.fillText('Drag (N)',0,0);c.restore();
+ const line=(i,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();pts.forEach((p,k)=>{k?c.lineTo(X(p[0]),Y(p[i])):c.moveTo(X(p[0]),Y(p[i]));});c.stroke();};
+ line(1,cssv('--c3'),2);line(2,cssv('--c4'),2);line(3,cssv('--drag'),3);
+ const mn=pts.reduce((a,b)=>b[3]<a[3]?b:a);c.fillStyle=cssv('--drag');c.beginPath();c.arc(X(mn[0]),Y(mn[3]),3.5,0,7);c.fill();
+ c.fillStyle=cssv('--drag');c.fillText('min drag '+(U()==='kt'?mn[0]+' kt':fmt(mn[0]*AIR.KT)+' m/s'),Math.min(Math.max(L+2,X(mn[0])-30),W-90),H-B-4);
+ let lx=L+6;c.font='600 11px Barlow, sans-serif';for(const [t,col] of [['parasite','--c3'],['induced','--c4'],['total','--drag'],['● you','--acc']]){c.fillStyle=cssv(col);c.fillText(t,lx,T+8);lx+=c.measureText(t).width+12;}
+ if(d.V>=40&&d.V<=180){c.strokeStyle=cssv('--ink');c.setLineDash([3,3]);c.lineWidth=1;c.beginPath();c.moveTo(X(d.V),T);c.lineTo(X(d.V),H-B);c.stroke();c.setLineDash([]);
+  c.fillStyle=cssv('--acc');c.beginPath();c.arc(X(d.V),Y(r.D),5,0,7);c.fill();}
+}
+
+/* wing section with pressure arrows */
+function drawPressure(d){
+ const cv=$('#pressCv'),dpr=Math.min(devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;if(!W||!ST.pressure)return;
+ cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+ const sh=naca(d.camber,d.thick,40),ch=W*.52,ox=W*.25,oy=H*.52,a=-d.aoa*AIR.RAD,k=ch*.06;
+ const P=(x,y)=>{const X=(x-.25)*ch,Yy=-y*ch;return [ox+.25*ch+X*Math.cos(a)-Yy*Math.sin(a),oy+X*Math.sin(a)+Yy*Math.cos(a)];};
+ c.strokeStyle='#1f6fe0';c.fillStyle='#1f6fe0';c.lineWidth=1.4;
+ for(const y of [-.32,0,.32]){const yy=oy+y*H;c.beginPath();c.moveTo(4,yy);c.lineTo(ox-12,yy);c.stroke();c.beginPath();c.moveTo(ox-12,yy);c.lineTo(ox-18,yy-3);c.lineTo(ox-18,yy+3);c.fill();}
+ c.font='600 10.5px Barlow, sans-serif';c.fillText('RAF',4,oy-.32*H-4);
+ c.beginPath();sh.up.forEach((p,i)=>{const q=P(p[0],p[1]);i?c.lineTo(...q):c.moveTo(...q);});[...sh.lo].reverse().forEach(p=>c.lineTo(...P(p[0],p[1])));c.closePath();
+ c.fillStyle='#dbe4f0';c.fill();c.strokeStyle='#334155';c.lineWidth=1;c.stroke();
+ const arrow=(x0,y0,x1,y1,col)=>{c.strokeStyle=col;c.fillStyle=col;c.lineWidth=1.5;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();const an=Math.atan2(y1-y0,x1-x0);c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-5*Math.cos(an-.45),y1-5*Math.sin(an-.45));c.lineTo(x1-5*Math.cos(an+.45),y1-5*Math.sin(an+.45));c.fill();};
+ for(const side of ['up','lo']){const pts=sh[side];
+  for(let i=2;i<pts.length;i+=2){const p=pts[i],pp=pts[i-1],q=P(p[0],p[1]),qq=P(pp[0],pp[1]);let nx=-(q[1]-qq[1]),ny=q[0]-qq[0];const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;
+   if(side==='lo'){nx=-nx;ny=-ny;}  /* outward normal */
+   const C=AIR.cp(d,p[2],side==='up'),L=Math.min(34,Math.abs(C)*k*4);if(L<1.2)continue;
+   if(C<0)arrow(q[0],q[1],q[0]+nx*L,q[1]+ny*L,'#1f6fe0');else arrow(q[0]+nx*L,q[1]+ny*L,q[0],q[1],'#d9480f');}}
+ const w=AIR.wing(d);c.fillStyle='#0f1a2e';c.font='600 11px Barlow, sans-serif';
+ c.fillText(`NACA ${d.camber}4${String(d.thick).padStart(2,'0')} · α ${fmt(d.aoa,1)}° · critical ${fmt(w.acrit,1)}°`,4,H-4);
+ if(d.aoa>w.acrit){c.fillStyle='#c8282e';c.fillText('Flow separated: STALL',W-118,14);}
+}
+
+/* =========================================================
+   3D: a light aircraft over the countryside
+   ========================================================= */
+let R3=null;
+const SIM={target:{...DEF},alt:DEF.alt*AIR.FT,vz:0,x:0,aoaV:DEF.aoa,lastAltSet:null,crash:0,
+ setTarget(d){this.target=d;const key=d.alt;if(this.lastAltSet!==key){this.lastAltSet=key;this.alt=d.alt*AIR.FT;this.vz=0;}if(R3)R3.design(d);},
+ step(dt){
+  const d=this.target;this.aoaV+=(d.aoa-this.aoaV)*Math.min(1,dt*3);
+  const r=AIR.solve({...d,aoa:this.aoaV}),m=d.m;
+  const az=(r.L-r.W)/m-.6*this.vz;this.vz+=az*dt;const lim=.3*r.V;this.vz=Math.max(-lim,Math.min(lim,this.vz));
+  this.alt+=this.vz*dt;this.x+=r.V*dt;
+  if(this.alt<=15){this.alt=d.alt*AIR.FT;this.vz=0;this.crash=performance.now();}
+  if(this.alt>25000*AIR.FT){this.alt=25000*AIR.FT;this.vz=Math.min(0,this.vz);}
+  return r;
+ }};
+function initR3(){
+ if(!window.THREE)return null;
+ let renderer;try{renderer=new THREE.WebGLRenderer({canvas:$('#scene'),antialias:true,powerPreference:'high-performance'});}catch(e){return null;}
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputEncoding=THREE.sRGBEncoding;
+ const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xbcd8f2,1500,16000);
+ const camera=new THREE.PerspectiveCamera(40,1,.3,40000);
+ const ctrl=new THREE.OrbitControls(camera,renderer.domElement);ctrl.enableDamping=true;ctrl.enablePan=false;ctrl.minDistance=8;ctrl.maxDistance=80;
+ scene.add(new THREE.HemisphereLight(0xe6f1ff,0x51703a,.75));
+ const sun=new THREE.DirectionalLight(0xfff3df,.95);sun.position.set(-40,90,60);scene.add(sun);
+ /* sky dome */
+ const skyG=new THREE.SphereGeometry(30000,32,16),sc=[];const pa=skyG.attributes.position;
+ for(let i=0;i<pa.count;i++){const y=pa.getY(i)/30000,t=Math.max(0,y);const top=new THREE.Color(0x2f6fd0),hor=new THREE.Color(0xcfe3f7);const col=hor.clone().lerp(top,Math.pow(t,.55));sc.push(col.r,col.g,col.b);}
+ skyG.setAttribute('color',new THREE.Float32BufferAttribute(sc,3));
+ const sky=new THREE.Mesh(skyG,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));scene.add(sky);
+ /* countryside */
+ const gc=document.createElement('canvas');gc.width=gc.height=1024;const g=gc.getContext('2d');
+ const fields=['#6a9a45','#7fa955','#5d8c3e','#9bb560','#b9b56a','#8aa14f','#6f8f3a','#a7a65c','#58823a'];
+ g.fillStyle='#668f42';g.fillRect(0,0,1024,1024);
+ let rs=7;const rnd=()=>((rs=(rs*16807)%2147483647)/2147483647);
+ for(let i=0;i<150;i++){g.fillStyle=fields[Math.floor(rnd()*fields.length)];const x=rnd()*1024,y=rnd()*1024,w=60+rnd()*200,h=40+rnd()*160;g.save();g.translate(x,y);g.rotate((rnd()-.5)*.5);g.fillRect(-w/2,-h/2,w,h);
+  if(rnd()<.4){g.strokeStyle='rgba(60,80,30,.35)';g.lineWidth=2;for(let k=-w/2;k<w/2;k+=7){g.beginPath();g.moveTo(k,-h/2);g.lineTo(k,h/2);g.stroke();}}g.restore();}
+ g.strokeStyle='#d8cfb4';g.lineWidth=5;g.beginPath();g.moveTo(0,300);g.bezierCurveTo(300,250,600,420,1024,330);g.stroke();g.beginPath();g.moveTo(700,0);g.bezierCurveTo(650,400,820,700,760,1024);g.stroke();
+ g.strokeStyle='#4f86c6';g.lineWidth=9;g.beginPath();g.moveTo(0,760);g.bezierCurveTo(250,700,450,880,700,800);g.bezierCurveTo(850,760,950,820,1024,790);g.stroke();
+ for(let i=0;i<220;i++){g.fillStyle=rnd()<.5?'#3d6b2a':'#4a7a30';g.beginPath();g.arc(rnd()*1024,rnd()*1024,3+rnd()*6,0,7);g.fill();}
+ for(let i=0;i<40;i++){g.fillStyle=['#c96b4f','#e2ddd2','#b85b40'][i%3];g.fillRect(rnd()*1024,rnd()*1024,5,4);}
+ const gt=new THREE.CanvasTexture(gc);gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(48,48);gt.anisotropy=renderer.capabilities.getMaxAnisotropy();gt.encoding=THREE.sRGBEncoding;
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(72000,72000),new THREE.MeshLambertMaterial({map:gt}));ground.rotation.x=-Math.PI/2;scene.add(ground);
+ /* clouds */
+ const cloudM=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x8a8f99,transparent:true,opacity:.93});
+ const cloudGeo=new THREE.IcosahedronGeometry(1,2);
+ const clouds=[];for(let i=0;i<46;i++){const c=new THREE.Group();const n=4+Math.floor(Math.random()*5);
+  for(let j=0;j<n;j++){const m=new THREE.Mesh(cloudGeo,cloudM);const s=18+Math.random()*30;m.scale.set(s*1.4,s*.8,s);m.position.set((j-n/2)*s*1.1,Math.random()*s*.4,(Math.random()-.5)*s);c.add(m);}
+  scene.add(c);clouds.push(c);}
+ const placeCloud=(c,px,py,first)=>{c.position.set(px+(first?(Math.random()*2-1)*3500:3000+Math.random()*1500),py+(Math.random()*2-1)*420,(Math.random()<.5?-1:1)*(140+Math.random()*2600));};
+ /* aircraft */
+ const plane=new THREE.Group(),body=new THREE.Group();plane.add(body);scene.add(plane);
+ const white=new THREE.MeshPhongMaterial({color:0xf3f5f9,shininess:70,specular:0x444444});
+ const blue=new THREE.MeshPhongMaterial({color:0x1f6fe0,shininess:60});
+ const orange=new THREE.MeshPhongMaterial({color:0xff5a1f,shininess:60});
+ const dark=new THREE.MeshPhongMaterial({color:0x26303f,shininess:30});
+ const glass=new THREE.MeshPhongMaterial({color:0x1a3558,shininess:120,specular:0xffffff,transparent:true,opacity:.82});
+ const prof=[[0,-5.05],[.09,-5],[.16,-4.4],[.3,-3],[.47,-1.6],[.6,-.5],[.63,.5],[.58,1.4],[.5,2],[.4,2.42],[.2,2.55],[0,2.57]].map(p=>new THREE.Vector2(p[0],p[1]));
+ const lathe=(ps,phi0=0,phiL=Math.PI*2)=>{const gg=new THREE.LatheGeometry(ps,40,phi0,phiL);gg.rotateZ(-Math.PI/2);gg.scale(1,1.18,.96);return gg;};
+ const fus=new THREE.Mesh(lathe(prof),white);body.add(fus);
+ const sprof=prof.slice(1,-1).map(p=>new THREE.Vector2(p.x*1.012,p.y));
+ body.add(new THREE.Mesh(lathe(sprof,.06,.22),blue),new THREE.Mesh(lathe(sprof,Math.PI-.28,.22),blue));
+ const cowl=new THREE.Mesh(lathe([[0,1.9],[.52,1.95],[.44,2.45],[.21,2.6],[0,2.62]].map(p=>new THREE.Vector2(p[0],p[1]))),orange);body.add(cowl);
+ const spin=new THREE.Mesh(new THREE.ConeGeometry(.17,.45,20),orange);spin.rotation.z=-Math.PI/2;spin.position.x=2.82;body.add(spin);
+ const prop=new THREE.Group();prop.position.x=2.66;body.add(prop);
+ for(const s of [1,-1]){const bl=new THREE.Mesh(new THREE.BoxGeometry(.05,.95,.13),dark);bl.position.y=s*.5;bl.rotation.y=s*.25;prop.add(bl);}
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(.98,32),new THREE.MeshBasicMaterial({color:0x222222,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false}));disc.rotation.y=Math.PI/2;disc.position.x=2.64;body.add(disc);
+ const can=new THREE.Mesh(new THREE.SphereGeometry(.72,32,16,0,Math.PI*2,0,Math.PI/2),glass);can.scale.set(1.45,.62,.86);can.position.set(.55,.5,0);body.add(can);
+ /* lifting surfaces from real aerofoil sections */
+ function surface(span,rc,tc,camber,thick,dih,sweep,half){
+  const sh=naca(camber,thick,22),ring=[...sh.up.slice().reverse(),...sh.lo.slice(1)],M=ring.length,Ns=12;
+  const pos=[],col=[],meta=[],idx=[];
+  const z0=half?0:-span/2,z1=span/2;
+  for(let j=0;j<=Ns;j++){const z=z0+(z1-z0)*j/Ns,f=Math.abs(z)/(span/2),c=rc+(tc-rc)*f,xo=-sweep*f;
+   for(let i=0;i<M;i++){const p=ring[i];pos.push(xo+c*(.25-p[0]),c*p[1]+Math.abs(z)*Math.tan(dih*Math.PI/180),z);col.push(1,1,1);meta.push(p[2],i<=sh.up.length-1?1:0);}}
+  for(let j=0;j<Ns;j++)for(let i=0;i<M-1;i++){const a=j*M+i,b=a+1,c2=a+M,d2=c2+1;idx.push(a,c2,b,b,c2,d2);}
+  for(const j of (half?[Ns]:[0,Ns])){const ctr=pos.length/3;const z=z0+(z1-z0)*j/Ns,f=Math.abs(z)/(span/2),c=rc+(tc-rc)*f;pos.push(-sweep*f+c*(.25-.35),c*camber/100*.6+Math.abs(z)*Math.tan(dih*Math.PI/180),z);col.push(1,1,1);meta.push(.35,1);
+   for(let i=0;i<M-1;i++){const a=j*M+i;if(j===0)idx.push(ctr,a,a+1);else idx.push(ctr,a+1,a);}}
+  const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));gg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));gg.setIndex(idx);gg.computeVertexNormals();gg.userData.meta=meta;return gg;
+ }
+ const wingMat=new THREE.MeshPhongMaterial({vertexColors:true,shininess:55,specular:0x333333,side:THREE.DoubleSide});
+ let wing=null,wingKey='',span=11;
+ const tip=[new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshBasicMaterial({color:0xff2020})),new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshBasicMaterial({color:0x20ff40}))];body.add(...tip);
+ const tail=new THREE.Mesh(surface(3.5,.95,.62,0,10,0,.25,false),white);tail.position.set(-4.35,.12,0);body.add(tail);
+ const finG=surface(1.55,1.15,.6,0,10,0,.55,true);const fin=new THREE.Mesh(finG,white);fin.rotation.x=-Math.PI/2;fin.position.set(-4.3,.18,0);body.add(fin);
+ const rud=new THREE.Mesh(new THREE.BoxGeometry(.35,.9,.07),orange);rud.position.set(-5.05,1.15,0);body.add(rud);
+ const strut=(x,z,h)=>{const s=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,h,8),dark);s.position.set(x,-.45-h/2,z);body.add(s);
+  const wh=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.12,20),dark);wh.rotation.x=Math.PI/2;wh.position.set(x,-.45-h,z);body.add(wh);
+  const sp=new THREE.Mesh(new THREE.SphereGeometry(.3,16,10),white);sp.scale.set(1.5,.85,.45);sp.position.set(x+.05,-.42-h,z);body.add(sp);};
+ strut(.15,1.25,.85);strut(.15,-1.25,.85);strut(1.95,0,.8);
+ /* registration on both sides */
+ const regC=document.createElement('canvas');regC.width=512;regC.height=96;const rg=regC.getContext('2d');rg.fillStyle='#0d2a5c';rg.font='700 80px Barlow, sans-serif';rg.textAlign='center';rg.fillText('SX-POF',256,78);
+ const regT=new THREE.CanvasTexture(regC);for(const s of [1,-1]){const m=new THREE.Mesh(new THREE.PlaneGeometry(1.6,.3),new THREE.MeshBasicMaterial({map:regT,transparent:true}));m.position.set(-2.4,.05,s*.4);if(s<0)m.rotation.y=Math.PI;body.add(m);}
+ function buildWing(d){
+  const key=[d.S,d.camber,d.thick].join();if(key===wingKey)return;wingKey=key;
+  if(wing){body.remove(wing);wing.geometry.dispose();}
+  span=Math.sqrt(d.S*AIR.AR);const mc=d.S/span,rc=2*mc/1.68,tc=rc*.68;
+  wing=new THREE.Mesh(surface(span,rc,tc,d.camber,d.thick,5,.15,false),wingMat);wing.position.set(.45,-.42,0);body.add(wing);
+  tip[0].position.set(.45-.15,-.42+span/2*Math.tan(5*Math.PI/180),-span/2);tip[1].position.set(.45-.15,-.42+span/2*Math.tan(5*Math.PI/180),span/2);
+  colourWing(d);
+ }
+ function colourWing(d){
+  if(!wing)return;const gg=wing.geometry,meta=gg.userData.meta,col=gg.attributes.color;
+  const base=new THREE.Color(0xf3f5f9),suc=new THREE.Color(0x1f6fe0),pre=new THREE.Color(0xe8590c),c=new THREE.Color();
+  for(let i=0;i<col.count;i++){
+   if(!ST.pressure){col.setXYZ(i,base.r,base.g,base.b);continue;}
+   const C=AIR.cp(d,meta[i*2],meta[i*2+1]===1);
+   if(C<0)c.copy(base).lerp(suc,Math.min(1,-C/2.2));else c.copy(base).lerp(pre,Math.min(1,C/1.1));
+   col.setXYZ(i,c.r,c.g,c.b);}
+  col.needsUpdate=true;
+ }
+ /* airflow streaks (relative airflow) with downwash behind the wing */
+ const NS=90,flowG=new THREE.Group();scene.add(flowG);
+ const fl=new Float32Array(NS*6),flowGeo=new THREE.BufferGeometry();flowGeo.setAttribute('position',new THREE.BufferAttribute(fl,3));
+ const flow=new THREE.LineSegments(flowGeo,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.75}));flowG.add(flow);
+ const streaks=[];for(let i=0;i<NS;i++)streaks.push({x:Math.random()*24-12,y:(Math.random()*2-1)*2.6,z:(Math.random()*2-1)*7.5});
+ /* force arrows */
+ const mkA=c=>{const a=new THREE.ArrowHelper(new THREE.Vector3(0,1,0),new THREE.Vector3(),1,c,.9,.5);a.line.material.linewidth=3;scene.add(a);return a;};
+ const aL=mkA(0x22c55e),aW=mkA(0x334155),aD=mkA(0xef4444),aT=mkA(0x3b82f6);
+ const label=(txt,col)=>{const cv=document.createElement('canvas');cv.width=512;cv.height=128;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));sp.scale.set(4.4,1.1,1);sp.renderOrder=10;sp.userData={cv,col,txt:''};scene.add(sp);return sp;};
+ const setLabel=(sp,txt)=>{if(sp.userData.txt===txt)return;sp.userData.txt=txt;const c=sp.userData.cv.getContext('2d');c.clearRect(0,0,512,128);c.font='700 52px Barlow, sans-serif';const w=Math.min(500,c.measureText(txt).width+36);c.fillStyle='rgba(255,255,255,.92)';c.beginPath();c.roundRect?c.roundRect((512-w)/2,22,w,84,20):c.rect((512-w)/2,22,w,84);c.fill();c.fillStyle=sp.userData.col;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,256,66);sp.material.map.needsUpdate=true;};
+ const lL=label('','#15803d'),lW=label('','#1e293b'),lD=label('','#b91c1c'),lT=label('','#1d4ed8');
+ /* camera presets, relative to the aircraft */
+ const off=new THREE.Vector3(0,1.5,27),offT=off.clone();let camMode='side',camMove=0;
+ const PRE={side:[0,1.5,27],chase:[-20,6,9],front:[15,3,14],above:[-3,30,6]};
+ function cam(mode){camMode=mode;offT.set(...PRE[mode]);camMove=1.2;$$('#cams [data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===mode));}
+ function resize(){const c=renderer.domElement,w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1?55:40;camera.updateProjectionMatrix();}
+ new ResizeObserver(resize).observe(renderer.domElement);resize();
+ let first=true,last=performance.now(),labT=0;
+ const P=new THREE.Vector3();
+ function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const r=SIM.step(dt),d=SIM.target;
+  const gam=Math.atan2(SIM.vz,r.V),th=gam+SIM.aoaV*AIR.RAD;
+  P.set(SIM.x,SIM.alt,0);plane.position.copy(P);
+  const buf=SIM.aoaV>r.w.acrit-1?Math.min(1,(SIM.aoaV-r.w.acrit+1)/3):0;
+  plane.rotation.set(buf*.04*Math.sin(now/37),0,th+buf*.02*Math.sin(now/23));
+  prop.rotation.x+=dt*60;
+  ground.position.x=Math.round(SIM.x/1500)*1500;sky.position.copy(camera.position);
+  for(const c of clouds){if(first||c.position.x<SIM.x-3800||Math.abs(c.position.y-SIM.alt)>900)placeCloud(c,SIM.x,SIM.alt,first);}
+  /* streaks follow the relative airflow (along the flight path) */
+  flowG.position.copy(P);flowG.rotation.z=gam;
+  const sp=r.V*.32,dw=Math.max(-.5,r.CL)*(r.stalled?.35:1),hb=span/2;
+  for(let i=0;i<NS;i++){const s=streaks[i];s.x-=sp*dt;if(s.x<-13){s.x=11+Math.random()*2;s.y=(Math.random()*2-1)*2.6;s.z=(Math.random()*2-1)*7.5;}
+   const yOf=x=>{const inSpan=Math.abs(s.z)<hb?1:Math.exp(-(Math.abs(s.z)-hb)*1.5),fall=Math.exp(-s.y*s.y/4);
+     const xw=x-.45-SIM.aoaV*0;const up=.25*Math.exp(-((xw-1.8)**2)/1.5),down=-(.5+.5*Math.tanh(-(xw+.3)/1.3))*.9;
+     let y=s.y+dw*(up+down)*inSpan*fall;if(r.stalled&&xw<0&&s.y>-.3)y+=Math.sin(now/90+i)*.25*Math.min(1,-xw);return y;};
+   const x0=s.x,x1=s.x+1.5;fl.set([x0,yOf(x0),s.z,x1,yOf(x1),s.z],i*6);}
+  flowGeo.attributes.position.needsUpdate=true;
+  /* forces: lift ⟂ relative airflow, drag ∥ relative airflow, weight down, thrust along the propeller axis */
+  const k=4.2/r.W,cg=P.clone().add(new THREE.Vector3(.35*Math.cos(th),.35*Math.sin(th)-.2,0));
+  const set=(a,dir,len)=>{a.position.copy(cg);a.setDirection(dir);const l=Math.max(.05,len);a.setLength(l,Math.min(1,l*.3),Math.min(.55,l*.18));a.visible=len>.05;};
+  const lDir=new THREE.Vector3(-Math.sin(gam),Math.cos(gam),0),dDir=new THREE.Vector3(-Math.cos(gam),-Math.sin(gam),0),tDir=new THREE.Vector3(Math.cos(th),Math.sin(th),0);
+  set(aL,lDir,Math.max(0,r.L)*k);set(aW,new THREE.Vector3(0,-1,0),4.2);set(aD,dDir,r.D*k*4);set(aT,tDir,r.D*k*4);
+  labT-=dt;if(labT<=0){labT=.25;setLabel(lL,'Lift '+fmt(r.L)+' N');setLabel(lW,'Weight '+fmt(r.W)+' N');setLabel(lD,'Drag '+fmt(r.D)+' N');setLabel(lT,'Thrust = drag');}
+  lL.position.copy(cg).addScaledVector(lDir,Math.max(0,r.L)*k+.8);lW.position.copy(cg).add(new THREE.Vector3(0,-5,0));
+  lD.position.copy(cg).addScaledVector(dDir,r.D*k*4+2.6);lT.position.copy(cg).addScaledVector(tDir,r.D*k*4+2.8).add(new THREE.Vector3(0,.7,0));
+  /* camera follows */
+  if(camMove>0&&!ctrl.__drag){camMove-=dt;off.lerp(offT,Math.min(1,dt*4));}
+  camera.position.copy(P).add(off);ctrl.target.copy(P);ctrl.update();off.copy(camera.position).sub(P);
+  if(buf>0){camera.position.x+=(Math.random()-.5)*.08*buf;camera.position.y+=(Math.random()-.5)*.08*buf;}
+  renderer.render(scene,camera);first=false;
+  hud(r,gam);
+  requestAnimationFrame(frame);
+ }
+ renderer.domElement.addEventListener('pointerdown',()=>{ctrl.__drag=true;});addEventListener('pointerup',()=>{ctrl.__drag=false;});
+ requestAnimationFrame(frame);
+ return {design(d){buildWing(d);colourWing(d);},colour:()=>colourWing(SIM.target),cam};
+}
+/* instruments and status */
+let hudT=0;
+function hud(r,gam){
+ const now=performance.now();if(now-hudT<120)return;hudT=now;
+ const d=SIM.target,v=uV(d.V),a=uAlt(SIM.alt/AIR.FT),vs=uVS(SIM.vz);
+ $('#hV').innerHTML=v[0];$('#hV2').textContent=v[1];$('#hA').innerHTML=a[0];$('#hA2').textContent=a[1];
+ $('#hVS').innerHTML=vs[0];$('#hVS2').textContent=vs[1];
+ $('#hAoA').innerHTML=fmt(SIM.aoaV,1)+' <small>°</small>';$('#hAoA2').textContent='critical '+fmt(r.w.acrit,1)+'° · ρ '+fmt(r.rho,3);
+ const st=$('#status'),diff=(r.L-r.W)/r.W;let cls='',txt;
+ if(now-SIM.crash<2500){cls='stall';txt='Too little lift: the aircraft reached the ground. Back to the start.';}
+ else if(r.stalled){cls='stall';txt='STALL: above the critical angle';}
+ else if(Math.abs(diff)<=LEVEL_TOL){txt='Level flight: lift = weight';}
+ else if(diff>0){cls='up';txt='Climbing: lift > weight';}
+ else{cls='down';txt='Descending: lift < weight';}
+ st.className=cls;st.textContent=txt;
+}
+
+/* =========================================================
+   TASK CARD (lab / mission / predict / results)
+   ========================================================= */
+function fixedChips(m){const f=m.fixed,o=[];
+ if(f.m!=null)o.push('Mass '+fmt(f.m)+' kg');if(f.alt!=null)o.push('Altitude '+uAlt(f.alt)[0].replace(/<[^>]+>/g,''));if(f.V!=null)o.push('Speed '+uV(f.V)[0].replace(/<[^>]+>/g,''));
+ if(f.S!=null)o.push('Wing '+f.S+' m²');if(f.camber!=null)o.push('NACA '+f.camber+'4'+String(f.thick).padStart(2,'0'));
+ return o.map(t=>`<span class="fix">🔒 ${t}</span>`).join('');}
+function evalMission(m,d){
+ const r=AIR.solve(d),diff=(r.L-r.W)/r.W;
+ let ok=true,why='';
+ if(r.stalled){ok=false;why='The wing is stalled: lower the angle of attack.';}
+ else if(m.id==='slow'&&r.margin<2){ok=false;why=`Too close to the stall: keep at least 2° below the critical angle (${fmt(r.w.acrit,1)}°).`;}
+ else if(Math.abs(diff)>LEVEL_TOL){ok=false;why=diff<0?`Not level: lift is ${fmt(-diff*100)} % below weight, the aircraft descends.`:`Not level: lift is ${fmt(diff*100)} % above weight, the aircraft climbs.`;}
+ const score=m.score==='V'?d.V:r.D;
+ return {ok,why,score:+score.toFixed(1),D:Math.round(r.D),V:d.V,design:{...d},at:Date.now()};
+}
+const scoreTxt=(m,s)=>m.score==='V'?(U()==='kt'?fmt(s)+' kt':fmt(s*AIR.KT,1)+' m/s'):fmt(s)+' N';
+function board(mid){const m=MIS[mid];if(!m)return [];const r=ST.session.round;
+ return [...ST.pilots].map(([id,p])=>({id,p,best:p.best&&p.best[mid]})).filter(x=>x.p.round===r&&x.best&&x.best.ok).sort((a,b)=>a.best.score-b.best.score||a.best.at-b.best.at);}
+function points(p){const rv=ST.session.revealed||{};let n=0;for(const q of Q)if(rv[q.id]&&p.votes&&p.votes[q.id]===q.ans)n++;return n;}
+function renderTask(){
+ const ph=pilotPhase(),q=curQ(),el=$('#task');
+ if(q){const rv=!!ST.session.revealed?.[q.id],mine=ST.mine&&ST.mine.round===ST.session.round?ST.mine.votes?.[q.id]:undefined;
+  const cnt=voteCounts(q),tot=cnt.reduce((a,b)=>a+b,0)||1;
+  const ch=Object.keys(q.after).filter(k=>k!=='level').map(k=>{const c=CTL.find(x=>x.k===k);const b=qDesign(q,false)[k],a=qDesign(q,true)[k];return `<span>${c.l}: ${ctlVal(c,b).replace(/<[^>]+>/g,'')} → ${ctlVal(c,a).replace(/<[^>]+>/g,'')}</span>`;}).join('');
+  el.innerHTML=`<div class="tline" style="justify-content:space-between"><h3>Predict before you see</h3><span class="note">${rv?'Revealed':mine!=null?'Answer locked in':'Tap your answer'}</span></div>
+   <div style="font-size:17px;font-weight:600;margin-top:4px">${q.q}</div><div class="qchange">${ch}</div>
+   <div class="opts">${q.opts.map((o,i)=>`<button type="button" data-v="${i}" aria-pressed="${mine===i}" class="${rv?(i===q.ans?'right':mine===i?'wrong':''):''}" ${rv||ST.solo?'disabled':''}>${rv?`<span class="pc">${Math.round(cnt[i]/tot*100)}%</span>`:''}${o}</button>`).join('')}</div>
+   ${rv?`<div class="ex">${mine===q.ans?'<b style="color:var(--ok)">Correct!</b> ':mine!=null?'<b style="color:var(--bad)">Not this time.</b> ':''}${q.ex}</div>`:''}`;
+  return;}
+ if(ph==='mission'||ph==='results'){const m=MIS[ST.session.mission];if(!m){el.innerHTML='';return;}
+  const mine=ST.mine&&ST.mine.round===ST.session.round?ST.mine:null,best=mine?.best?.[m.id],last=mine?.last?.[m.id];
+  const b=board(m.id),rank=best?b.findIndex(x=>x.id===ST.me)+1:0;
+  el.innerHTML=`<div class="tline" style="justify-content:space-between"><h3>Mission: ${esc(m.n)}</h3>${ph==='mission'&&!ST.solo?'<button type="button" class="pri" id="submit" style="min-height:40px">Submit my aircraft</button>':''}</div>
+   <div style="font-size:14.5px;margin:2px 0 4px">${m.goal} <span class="note">Lift must be within ±3 % of weight.</span></div><div class="tline">${fixedChips(m)}</div>
+   <div class="res ${last?(last.ok?'ok':'bad'):''}" id="resLine">${last?(last.ok?`✓ Valid: ${m.score==='V'?'speed':'drag'} ${scoreTxt(m,last.score)}.`:'✗ '+esc(last.why)):'Adjust the free controls, then submit. You can submit as often as you like: your best counts.'}${best?` <b>Your best: ${scoreTxt(m,best.score)}${rank?` · rank ${rank} of ${b.length}`:''}</b>`:''}</div>`;
+  const sb=$('#submit');if(sb)sb.onclick=submitMission;return;}
+ el.innerHTML=`<div class="tline" style="justify-content:space-between"><h3>Free lab</h3><span class="note">Lift = C<sub>L</sub> × ½ρV² × S</span></div>
+  <div style="font-size:14.5px">Change the controls and watch the aircraft: when lift is bigger than weight it climbs, when it is smaller it descends. ${ST.solo?'':'Your instructor will send missions and questions.'}</div>`;
+}
+$('#task').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const q=curQ();if(!q||ST.session.revealed?.[q.id]||ST.solo)return;
+ const m=mineFresh();saveMine({votes:{...(m.votes||{}),[q.id]:+b.dataset.v}});renderTask();});
+function submitMission(){const m=MIS[ST.session.mission];if(!m)return;const res=evalMission(m,eff()),mine=mineFresh();
+ const best=mine.best?.[m.id],better=res.ok&&(!best||res.score<best.score);
+ saveMine({last:{...(mine.last||{}),[m.id]:res},best:better?{...(mine.best||{}),[m.id]:res}:(mine.best||{}),tries:(mine.tries||0)+1});renderTask();}
+function voteCounts(q){const c=q.opts.map(()=>0),r=ST.session.round;for(const [,p] of ST.pilots)if(p.round===r&&p.votes&&p.votes[q.id]!=null)c[p.votes[q.id]]++;return c;}
+
+/* =========================================================
+   CONTROL TOWER
+   ========================================================= */
+$('#mSel').innerHTML=MISSIONS.map(m=>`<option value="${m.id}">${esc(m.n)}</option>`).join('');
+$('#mGo').addEventListener('click',()=>saveSession({phase:'mission',mission:$('#mSel').value,q:null}));
+$('#phaseBtns').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!b)return;const ph=b.dataset.ph;
+ if(ph==='predict')saveSession({phase:'predict'});else saveSession({phase:ph,q:ph==='mission'||ph==='results'?null:ST.session.q});});
+$('#qList').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;saveSession({phase:'predict',q:b.dataset.q});});
+$('#qLive').addEventListener('click',e=>{if(e.target.id==='reveal'){const q=ST.session.q;if(q)saveSession({revealed:{...(ST.session.revealed||{}),[q]:true}});}
+ if(e.target.id==='nextQ'){const i=Q.findIndex(x=>x.id===ST.session.q),n=Q.find((x,k)=>k>i&&!ST.session.revealed?.[x.id])||Q.find(x=>!ST.session.revealed?.[x.id]);if(n)saveSession({q:n.id});}});
+const nrBtn=$('#newRound');let nrArm=0;
+nrBtn.addEventListener('click',()=>{if(Date.now()-nrArm>4000){nrArm=Date.now();nrBtn.textContent='Tap again to confirm';setTimeout(()=>nrBtn.textContent='New round (clears everything)',4000);return;}
+ nrArm=0;nrBtn.textContent='New round (clears everything)';saveSession({round:(ST.session.round||1)+1,phase:'lab',q:null,revealed:{}});});
+function lanes(){const r=ST.session.round;return [...ST.pilots].map(([id,p])=>({id,...p})).filter(p=>p.round===r&&p.callsign).sort((a,b)=>(a.joined||0)-(b.joined||0));}
+function renderTower(){
+ const s=ST.session,L=lanes();
+ $$('#phaseBtns [data-ph]').forEach(b=>b.setAttribute('aria-current',b.dataset.ph===s.phase?'step':'false'));
+ $('#towerNote').textContent=`Round ${s.round} · ${L.length} pilot${L.length===1?'':'s'} connected.`;
+ if(document.activeElement!==$('#mSel'))$('#mSel').value=s.mission||'cruise';
+ const m=MIS[s.mission],b=board(s.mission);
+ $('#mInfo').innerHTML=m?`<b>${esc(m.n)}</b>: ${m.goal} ${s.phase==='mission'?'<span class="tag ok">live</span>':''}`:'';
+ $('#mBoard').innerHTML=b.length?`<table><thead><tr><th>#</th><th>Pilot</th><th>${m.score==='V'?'Speed':'Drag'}</th><th>Design</th></tr></thead><tbody>${b.map((x,i)=>{const d=x.best.design;return `<tr><td class="n">${i+1}</td><td>${esc(x.p.callsign)}</td><td class="n">${scoreTxt(m,x.best.score)}</td><td class="note">NACA ${d.camber}4${String(d.thick).padStart(2,'0')} · α ${fmt(d.aoa,1)}° · ${fmt(d.V)} kt · ${fmt(d.S,1)} m²</td></tr>`;}).join('')}</tbody></table>`:'<p class="note">Valid submissions appear here, best first.</p>';
+ $('#qList').innerHTML=Q.map((q,i)=>`<button type="button" data-q="${q.id}" class="${s.q===q.id&&s.phase==='predict'?'cur':''} ${s.revealed?.[q.id]?'done':''}"><b>${i+1}</b><span>${q.q}</span></button>`).join('');
+ const q=curQ();
+ if(q){const c=voteCounts(q),tot=c.reduce((a,b)=>a+b,0),rv=!!s.revealed?.[q.id];
+  $('#qLive').innerHTML=`<div class="tline" style="justify-content:space-between"><b>${tot} of ${L.length} voted</b><span class="row">${rv?'':'<button type="button" class="pri" id="reveal">Reveal answer</button>'}<button type="button" id="nextQ">Next question</button></span></div>`+
+   q.opts.map((o,i)=>`<div class="vb ${rv&&i===q.ans?'ans':''}"><span>${o}${rv&&i===q.ans?' ✓':''}</span><span class="num" style="text-align:end">${c[i]}</span><div class="b"><i style="width:${tot?c[i]/tot*100:0}%"></i></div></div>`).join('');}
+ else $('#qLive').innerHTML='';
+ $('#roster').innerHTML=L.length?`<table><thead><tr><th>Pilot</th><th>Missions</th><th>Prediction points</th><th></th></tr></thead><tbody>${L.map(p=>`<tr><td>${esc(p.callsign)}</td><td>${Object.keys(p.best||{}).map(k=>MIS[k]?`<span class="tag ok">${esc(MIS[k].n)}</span>`:'').join(' ')||'<span class="note">–</span>'}</td><td class="n">${points(p)}</td><td>${q?(p.votes&&p.votes[q.id]!=null?'<span class="tag ok">voted</span>':'<span class="tag">…</span>'):''}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Students appear as soon as they enter their name.</p>';
+ renderOverlay();
+}
+function renderOverlay(){
+ const o=$('#ovl'),s=ST.session;if(!ST.present){o.classList.add('hidden');return;}
+ const q=curQ();let h='';
+ if(q){const c=voteCounts(q),tot=c.reduce((a,b)=>a+b,0),rv=!!s.revealed?.[q.id];
+  h=`<h3>Predict</h3><div style="font-size:18px;font-weight:600;margin-bottom:8px">${q.q}</div>`+q.opts.map((op,i)=>`<div class="vb ${rv&&i===q.ans?'ans':''}"><span>${op}${rv&&i===q.ans?' ✓':''}</span><span class="num" style="text-align:end">${c[i]}</span><div class="b"><i style="width:${tot?c[i]/tot*100:0}%"></i></div></div>`).join('')+(rv?`<p style="margin:8px 0 0">${q.ex}</p>`:`<p class="note">${tot} voted</p>`);}
+ else if(s.phase==='mission'||s.phase==='results'){const m=MIS[s.mission],b=board(s.mission).slice(0,10);
+  h=`<h3>${esc(m?m.n:'Mission')}</h3><p class="note" style="margin:0 0 6px">${m?m.goal:''}</p>`+(b.length?`<ol style="margin:0;padding-inline-start:22px;font-size:18px">${b.map(x=>`<li><b>${esc(x.p.callsign)}</b> <span class="num" style="float:inline-end">${scoreTxt(m,x.best.score)}</span></li>`).join('')}</ol>`:'<p>Waiting for submissions…</p>');}
+ else{h='<h3>Free lab</h3><p style="margin:0">Lift = C<sub>L</sub> × ½ρV² × S. Lift bigger than weight: climb. Smaller: descend.</p>';}
+ o.innerHTML=h;o.classList.remove('hidden');
+}
+
+/* =========================================================
+   DATA (Firebase through the shared connector)
+   ========================================================= */
+let pendingSession=null,pendingAt=0,sq=Promise.resolve();
+/* stable form of a session object: Firebase drops empty values and sorts keys */
+const canon=o=>{const f=v=>{if(v===null||v===undefined)return undefined;if(typeof v!=='object')return v;const ks=Object.keys(v).sort(),r={};for(const k of ks){const x=f(v[k]);if(x!==undefined&&!(typeof x==='object'&&!Object.keys(x).length))r[k]=x;}return r;};return JSON.stringify(f(o));};
+function saveSession(patch){ST.session={...ST.session,...patch};pendingSession=ST.session;pendingAt=Date.now();onData();
+ if(!ST.db)return;const snap=JSON.parse(JSON.stringify(ST.session));sq=sq.then(()=>ST.db.doc('session/live').set(snap)).catch(()=>{});}
+function mineFresh(){const m=ST.mine,r=ST.session.round;if(!m||m.round!==r)return {callsign:ST.callsign,joined:m?.joined||Date.now(),round:r,votes:{},best:{},last:{},tries:0};return m;}
+let wq=Promise.resolve();
+function saveMine(patch){if(ST.solo||!ST.db||!ST.me)return;const doc={...mineFresh(),...patch,callsign:ST.callsign,t:Date.now()};ST.mine=doc;
+ wq=wq.then(()=>ST.db.doc('pilots/'+ST.me).set(doc)).catch(()=>{});}
+function checkNewRound(){
+ if(ST.solo||ST.owner||!ST.sessionLoaded)return;
+ const key=location.search+'#'+ST.session.round,prev=LS.get('roundKey',null);if(prev===key)return;LS.set('roundKey',key);
+ D={...DEF};LS.set('design',D);
+ $('#hint').innerHTML=prev?'<b>New round.</b> Everything has been reset. '+HINT0:HINT0;
+ if(prev)updateIfNewer();
+}
+function updateIfNewer(){if(!window.BUILD_ID||!/^https?:$/.test(location.protocol))return;
+ fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/BUILD_ID="(\w+)"/);if(m&&m[1]!==window.BUILD_ID)location.reload();}).catch(()=>{});}
+let joinSig='';
+function onData(){
+ checkNewRound();
+ if(!ST.solo&&!ST.owner&&ST.pilotsLoaded&&ST.sessionLoaded&&ST.callsign){const mm=ST.mine,sig=ST.session.round+':'+ST.callsign;if((!mm||mm.round!==ST.session.round||mm.callsign!==ST.callsign)&&joinSig!==sig){joinSig=sig;saveMine({});}}
+ updateUI();if(ST.owner)renderTower();
+}
+function updateUI(){
+ const s=ST.session,owner=ST.owner&&ST.view==='tower';
+ $('#who').textContent='Pilot: '+(ST.callsign||'—');
+ $('#tabTower').setAttribute('aria-pressed',ST.view==='tower');$('#tabPilot').setAttribute('aria-pressed',ST.view==='pilot');
+ $('#pilotView').classList.toggle('hidden',owner);$('#towerView').classList.toggle('hidden',!owner);
+ document.body.classList.toggle('pilot',!owner);if(!owner&&ST.present)setPresent(false);
+ $('#presentBtn').classList.toggle('hidden',!owner);$('#qrBtn2').classList.toggle('hidden',!(owner&&ST.present));$('#courseBtn').classList.toggle('hidden',!ST.owner);
+ const names={lab:'Free lab',mission:'Mission',predict:'Predict',results:'Results'};
+ $('#phaseChip').textContent=ST.solo?'Solo':`Round ${s.round} · ${names[s.phase]||''}`;
+ const q=curQ();
+ const B=ST.solo?(ST.signedOut?'Could not connect to the class. Check the Wi‑Fi and reload the page. Until then you fly solo.':'Solo: explore lift and drag.'):
+  owner?{lab:'Students are exploring. Send a mission or a question when you are ready.',mission:'Mission running: the leaderboard updates as students submit.',predict:q?'Question on every iPad. Reveal when the votes are in.':'Pick a question to send.',results:'Results.'}[s.phase]:
+  {lab:'Free lab: change the controls and watch what the aircraft does.',mission:'Mission: meet the goal with your free controls, then submit.',predict:q?(s.revealed?.[q.id]?'Answer revealed: watch the aircraft.':'Predict: choose your answer before you see it happen.'):'Wait for the next question.',results:'Results: your instructor is showing the leaderboard.'}[s.phase];
+ $('#banner').className=(!ST.solo&&(s.phase==='mission'||(q&&!s.revealed?.[q.id])))?'go':'';$('#bannerTxt').textContent=B||'';
+ $$('#units button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===ST.units));
+ $('.pv').classList.toggle('q',!!q);
+ syncCtl();renderTask();
+}
+
+/* =========================================================
+   NAME, PIN, QR, FULL SCREEN, PRESENT
+   ========================================================= */
+function askName(){$('#nameIn').value=ST.callsign||'';try{$('#nameDlg').showModal();}catch(e){$('#nameDlg').setAttribute('open','');}setTimeout(()=>$('#nameIn').focus(),50);}
+$('#nameForm').addEventListener('submit',e=>{const v=$('#nameIn').value.trim().slice(0,20);if(!v){e.preventDefault();return;}ST.callsign=v;LS.set('callsign',v);goFS();onData();});
+$('#who').addEventListener('click',()=>{if(!ST.owner||ST.view==='pilot')askName();});
+$('#iAmHost').addEventListener('click',()=>{try{$('#nameDlg').close();}catch(e){}$('#pinMsg').textContent='';$('#pinIn').value='';try{$('#pinDlg').showModal();}catch(e){$('#pinDlg').setAttribute('open','');}});
+$('#pinCancel').addEventListener('click',()=>{$('#pinDlg').close();if(!ST.callsign&&!ST.owner)askName();});
+$('#pinForm').addEventListener('submit',async e=>{e.preventDefault();try{await FB.becomeHost($('#pinIn').value.trim());location.reload();}catch(err){$('#pinMsg').textContent='That PIN is not right for this room.';}});
+$('#tabTower').addEventListener('click',()=>{ST.view='tower';onData();});
+$('#tabPilot').addEventListener('click',()=>{ST.view='pilot';onData();});
+$('#units').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;ST.units=b.dataset.u;LS.set('units',ST.units);updateUI();if(ST.owner)renderTower();});
+$('#cams').addEventListener('click',e=>{const b=e.target.closest('[data-cam]');if(b&&R3)R3.cam(b.dataset.cam);});
+$('#pressBtn').addEventListener('click',()=>{ST.pressure=!ST.pressure;$('#pressBtn').setAttribute('aria-pressed',ST.pressure);$('#press').classList.toggle('hidden',!ST.pressure);if(R3)R3.colour();renderNumbers();});
+const FE=document.documentElement,fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement),fsReq=FE.requestFullscreen||FE.webkitRequestFullscreen;
+function goFS(){if(fsOn()||!fsReq)return;try{const r=fsReq.call(FE);if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+if(fsReq)$('#fsBtn').classList.remove('hidden');
+$('#fsBtn').addEventListener('click',()=>{if(fsOn()){const x=document.exitFullscreen||document.webkitExitFullscreen;try{const r=x.call(document);if(r&&r.catch)r.catch(()=>{});}catch(e){}}else goFS();});
+const fsSync=()=>{const on=fsOn();$('#fsBtn').setAttribute('aria-pressed',on);$('#fsBtn span').textContent=on?'Exit':'Full screen';};
+document.addEventListener('fullscreenchange',fsSync);document.addEventListener('webkitfullscreenchange',fsSync);
+function setPresent(on){ST.present=on;document.body.classList.toggle('present',on);$('#presentBtn').setAttribute('aria-pressed',on);$('#presentBtn').textContent=on?'Exit present':'Present';if(on)goFS();updateUI();renderOverlay();}
+$('#presentBtn').addEventListener('click',()=>setPresent(!ST.present));
+const JOIN_URL=FB.joinUrl();
+function openQR(){$('#qrOverlay').classList.remove('hidden');$('#qrUrl').textContent=JOIN_URL;$('#qrCode').textContent=FB.room;
+ try{const qr=qrcode(0,'M');qr.addData(JOIN_URL);qr.make();$('#qrSvg').innerHTML=qr.createSvgTag({cellSize:8,margin:2,scalable:true});}catch(e){$('#qrSvg').innerHTML='<p>QR unavailable: use the room code.</p>';}}
+$('#qrBtn').addEventListener('click',openQR);$('#qrBtn2').addEventListener('click',openQR);
+$('#qrClose').addEventListener('click',()=>$('#qrOverlay').classList.add('hidden'));
+addEventListener('keydown',e=>{if(e.key==='Escape')$('#qrOverlay').classList.add('hidden');});
+new ResizeObserver(()=>{FE.style.setProperty('--hh',$('header').offsetHeight+'px');renderNumbers();}).observe($('#top'));
+new ResizeObserver(()=>renderNumbers()).observe($('#chart'));
+
+/* =========================================================
+   BOOT
+   ========================================================= */
+async function boot(){
+ if(!FB.configured||!FB.room){location.replace('./'+location.search);return;}
+ $('#roomChip').classList.remove('hidden');$('#roomTxt').textContent=FB.room;$('#courseBtn').href=FB.pageUrl('home');
+ const r=await FB.start().catch(()=>null);
+ if(!r||r.missing){$('#msgBox').classList.remove('hidden');$('#msgTxt').innerHTML=r&&r.missing?`Room <b>${esc(FB.room)}</b> was not found. <a href="./">Back to the start page</a>.`:'Could not reach the class. Check the Wi‑Fi and reload the page.';return;}
+ const db=await claude.use('db'),user=await claude.use('user');
+ if(!db||!user){ST.solo=true;ST.signedOut=true;onData();return;}
+ ST.db=db;ST.me=await user.id();ST.owner=await user.isOwner();ST.solo=false;ST.view=ST.owner?'tower':'pilot';
+ if(ST.owner)$('#viewTabs').classList.remove('hidden');
+ db.doc('session/live').onSnapshot(s=>{ST.sessionLoaded=true;if(pendingSession&&(Date.now()-pendingAt>4000||(s.exists&&canon(s.data())===canon(pendingSession))))pendingSession=null;if(s.exists&&!pendingSession)ST.session={...DEFS,...s.data()};if(!s.exists){if(ST.owner)saveSession({});}onData();});
+ db.collection('pilots').onSnapshot(qs=>{ST.pilotsLoaded=true;const m=new Map();for(const d of qs.docs)m.set(d.id,d.data());ST.pilots=m;ST.mine=m.get(ST.me)||ST.mine;onData();});
+ if(!ST.owner&&!ST.callsign)askName();
+ onData();
+}
+R3=initR3();if(!R3)$('#noGL').style.display='grid';
+syncCtl();onData();boot();
+window.LIFT={ST,AIR,SIM,eff};
+</script>
+</body>
+</html>

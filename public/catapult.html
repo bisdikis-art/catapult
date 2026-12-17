@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Catapult – Principles of Flight</title>
+<meta name="claude:search" content="A multiplayer classroom aerodynamics game: each student designs a NACA aerofoil on their own iPad, picks an angle of attack and sets a catapult, and the instructor watches every trajectory in a shared 3D field. It shows the chord line, mean camber line, lift, drag and total reaction. Glider catapult challenge, principles of flight classroom game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eef3fa,#0a101c);--panel:light-dark(#ffffff,#121b2d);--ink:light-dark(#0f1a2e,#e6edf8);--mute:light-dark(#55627a,#93a2bd);
+--line:light-dark(#d7e0ec,#24314a);--sky:light-dark(#1f6fe0,#4b8ff0);--acc:#ff5a1f;--accInk:#fff;--ok:light-dark(#178a4a,#43c47c);--warn:light-dark(#b36b00,#f0b34a);--bad:light-dark(#c8282e,#ff6b6b);
+--foil:light-dark(#c9d6ea,#2a3a5c);--lift:light-dark(#178a4a,#43c47c);--drag:light-dark(#c8282e,#ff6b6b);--tr:#ff5a1f;--wt:light-dark(#334,#cbd5e1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h2{font-size:26px}h3{font-size:19px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+button.sky{background:var(--sky);border-color:var(--sky);color:#fff}
+select{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 10px;min-height:44px;font-size:16px}
+.scroll{overflow-x:auto}
+#top{position:sticky;top:0;z-index:20}
+header{background:#0d2a5c;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px max(16px,calc(50% - 640px))}
+header h1{font-size:26px;flex:1 1 auto}
+@media(max-width:900px){header h1 small{display:none}}
+header h1 small{font:500 14px Barlow,sans-serif;opacity:.75;margin-inline-start:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:6px 14px;font-weight:600;background:rgba(255,255,255,.12)}
+.chip b{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:22px;letter-spacing:.5px}
+#timer.low{background:var(--acc)}
+header button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+header button[aria-pressed=true]{background:#fff;color:#0d2a5c}
+#arenaWrap{position:relative;scroll-margin-top:64px;height:clamp(320px,52vh,640px);background:#8ec5ff}
+#arena{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;left:12px;top:12px;max-width:min(460px,calc(100% - 24px));background:rgba(9,20,40,.72);color:#fff;border-radius:12px;padding:10px 14px;font-size:15px;pointer-events:none;backdrop-filter:blur(4px)}
+#hud h3{font-size:20px;margin-bottom:2px}
+#hud .row{display:flex;flex-wrap:wrap;gap:4px 14px}
+#hud .k{opacity:.7;font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:13px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-inline-end:5px}
+#cams{position:absolute;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:calc(100% - 20px)}
+#cams button{background:rgba(9,20,40,.72);color:#fff;border-color:transparent;min-height:40px;padding:6px 12px;font-size:14px}
+#cams button[aria-pressed=true]{background:var(--acc)}
+#noGL{position:absolute;inset:0;display:none;place-items:center;color:#0d2a5c;font-weight:600;padding:20px;text-align:center}
+#banner{background:var(--acc);color:#fff;padding:12px max(16px,calc(50% - 640px));font-weight:600;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#banner.calm{background:var(--sky)}
+#banner span{flex:1 1 260px}
+main{max-width:1280px;margin:0 auto;padding:18px 16px 60px}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card>h2{margin-bottom:4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+#foil{display:block;width:100%;height:clamp(300px,42vw,430px);border-radius:12px;background:light-dark(#f4f8ff,#0d1526)}
+.presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
+.presets button{text-align:start;padding:8px 12px;font-weight:500;line-height:1.25}
+.presets button b{display:block;font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:18px}
+.presets button small{color:var(--mute);font-size:13px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin:10px 0}
+.ctl label{font-weight:600}
+.ctl output{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:20px;font-weight:700;color:var(--sky)}
+.ctl input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--acc)}
+.ctl .hint{grid-column:1/-1;color:var(--mute);font-size:13px;line-height:1.35}
+.locked .ctl input,.locked .presets button{pointer-events:none;opacity:.5}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+.stat{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.stat .k{font-size:13px;color:var(--mute);line-height:1.2}
+.stat .v{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:26px;font-weight:700;line-height:1.1}
+.stat .v small{font-size:15px;color:var(--mute);font-weight:600}
+.stat.ok .v{color:var(--ok)}.stat.warn .v{color:var(--warn)}.stat.bad .v{color:var(--bad)}
+.meter{height:10px;border-radius:5px;background:var(--line);position:relative;overflow:hidden;margin-top:4px}
+.meter i{position:absolute;inset:0 auto 0 0;border-radius:5px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.actions button{flex:1 1 180px;font-size:18px;min-height:54px}
+#debrief{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+#debrief .big{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:44px;font-weight:700;line-height:1}
+#debrief ul{margin:8px 0 0;padding-inline-start:20px}
+#debrief li{margin:6px 0}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;background:var(--line)}
+.tag.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.tag.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.tag.warn{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:start;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:20px;font-weight:700}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
+tr.me td{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:10px 0 16px}
+.pod div{border-radius:12px 12px 0 0;color:#fff;text-align:center;padding:10px 6px}
+.pod b{display:block;font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-size:22px;overflow-wrap:anywhere}
+.quiz .q{font-weight:600;margin:6px 0 10px}
+.quiz .opts{display:grid;gap:8px}
+.quiz .opts button{text-align:start;font-weight:500}
+.quiz .opts button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,var(--panel))}
+.quiz .opts button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 15%,var(--panel))}
+.quiz .ex{margin-top:10px;color:var(--mute)}
+.tw{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end}
+.tw label{display:block;font-size:13px;color:var(--mute);font-weight:600;margin-bottom:4px}
+.tw select,.tw input[type=range]{width:100%}
+.phases{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.phases button{flex:1 1 150px}
+.phases button[aria-current=step]{outline:3px solid var(--acc);outline-offset:1px}
+.check{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600}
+.check input{width:22px;height:22px;accent-color:var(--acc)}
+.bars .r{display:grid;grid-template-columns:9em minmax(0,1fr) 3em;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.bars .b{height:14px;border-radius:4px;background:var(--line);overflow:hidden}
+.bars .b i{display:block;height:100%;background:var(--sky)}
+dialog{border:none;border-radius:18px;padding:22px;max-width:min(440px,calc(100% - 32px));background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(5,15,35,.6)}
+dialog input{width:100%;font-size:20px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);margin:12px 0}
+.hidden{display:none!important}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font:600 13px Barlow}.stack td:empty{display:none}}
+#fsBtn[aria-pressed=true]{background:#fff;color:#0d2a5c}
+#lbOverlay{position:absolute;right:12px;top:12px;margin:0;padding:10px 12px 10px 34px;background:rgba(9,20,40,.78);color:#fff;border-radius:12px;min-width:220px;max-width:40%;font-size:16px;pointer-events:none}
+#lbOverlay li{padding:2px 0;font-weight:600}#lbOverlay li span{float:inline-end;margin-inline-start:12px;font-family:"Barlow Condensed",Barlow,sans-serif;font-size:19px}
+#qrOverlay{position:fixed;inset:0;z-index:50;background:rgba(5,15,35,.82);display:grid;place-items:center;padding:16px}
+.qrCard{background:#fff;color:#0f1a2e;border-radius:22px;padding:24px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;max-width:980px}
+#qrSvg{flex:0 1 min(420px,80vw);aspect-ratio:1}#qrSvg svg{width:100%;height:auto;display:block}
+.qrTxt{flex:1 1 320px}.qrTxt h2{font-size:40px;margin-bottom:8px}.qrTxt ol{font-size:19px;padding-inline-start:22px}.qrTxt li{margin:6px 0}.qrTxt .note{color:#55627a;overflow-wrap:anywhere}
+body.present main{display:none}body.present #banner{display:none}body.present #arenaWrap{height:calc(100dvh - var(--hh,60px))}
+/* compact header */
+header{padding:6px 12px;gap:6px 8px}header h1{font-size:21px}header h1 small{font-size:12px}
+header button{min-height:34px;padding:4px 10px;font-size:14px;border-radius:8px}
+.chip{padding:3px 10px;font-size:14px}.chip b{font-size:18px}
+#banner{padding:6px 12px;font-size:14px}#banner span{flex-basis:200px}
+/* student screen: everything on one screen, no page scroll */
+.pv{display:grid;gap:8px 14px;padding:10px 12px;grid-template:"foil foil" minmax(150px,1fr) "ctl side" auto "stats stats" auto "act act" auto/minmax(0,1.1fr) minmax(0,1fr)}
+.pv #foil{grid-area:foil;width:100%;height:100%;min-height:150px}
+.pvCtl{grid-area:ctl}.pvSide{grid-area:side;display:flex;flex-direction:column;gap:6px}
+.pv .stats{grid-area:stats;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0}
+.pvAct{grid-area:act}
+.pv .presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}
+.pv .presets button{min-height:40px;padding:4px 8px}.pv .presets button b{font-size:16px}.pv .presets button small{font-size:11.5px;display:block;line-height:1.15}
+.hint{font-size:13px;line-height:1.35;color:var(--mute);margin:0}
+.pv .sub{margin:0;font-size:13px;line-height:1.3}
+.pv .ctl{margin:0;gap:0 8px;line-height:1.15}.pv .ctl label{font-size:14px}.pv .ctl output{font-size:17px;line-height:1.15}.pv .ctl output small{font-size:12px}
+.pv .ctl input{height:22px;margin:0}.pv .ctl .hint{display:none}
+.pv .stat{padding:3px 8px;border-radius:9px}.pv .stat .k{font-size:11.5px}.pv .stat .v{font-size:19px}.pv .stat .v small{font-size:12px}
+.pv .stat .meter{height:6px;margin-top:2px}
+.pv .std{margin:4px 0 0}
+.pv .actions{margin:0;gap:6px}.pv .actions button{min-height:46px;font-size:17px;flex:1 1 140px}
+#debrief{position:absolute;left:10px;top:10px;width:min(440px,calc(100% - 20px));max-height:calc(100% - 70px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.3);margin:0;border:0;z-index:3}
+#debrief h3{padding-inline-end:36px}#debrief .big{font-size:38px}#debrief ul{font-size:14px}
+.dbX{position:absolute;right:6px;top:6px;min-height:36px;width:36px;padding:0;border-radius:50%;font-size:20px;line-height:1}
+@media(min-width:700px) and (min-height:560px){
+ body.pilot{height:100dvh;overflow:hidden;display:grid;grid-template:"top top" auto "arena panel" minmax(0,1fr)/minmax(0,1fr) minmax(540px,54%)}
+ body.pilot #top{grid-area:top;position:static}
+ body.pilot #arenaWrap{grid-area:arena;height:auto;min-height:0}
+ body.pilot main{grid-area:panel;max-width:none;margin:0;padding:10px;overflow:auto;min-height:0}
+ body.pilot #pilotView,body.pilot .pv{height:100%}
+ body.pilot main{padding:8px}
+}
+@media(min-width:700px) and (min-height:560px) and (orientation:portrait){
+ body.pilot{grid-template:"top" auto "arena" minmax(220px,1fr) "panel" auto/minmax(0,1fr)}
+ body.pilot #pilotView,body.pilot .pv{height:auto}
+ body.pilot .pv{grid-template-rows:200px auto auto auto}
+}
+@media(max-width:699px),(max-height:559px){.pv{grid-template:"foil" 240px "side" auto "ctl" auto "stats" auto "act" auto/minmax(0,1fr)}.pv .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#landing{position:fixed;inset:0;z-index:60;background:#0d2a5c;display:grid;place-items:center;padding:20px;overflow:auto}
+.landCard{background:var(--panel);color:var(--ink);border-radius:22px;padding:28px;width:min(520px,100%)}
+.landCard h1{font-size:52px;color:var(--ink)}.landCard label{display:block;font-weight:600;margin:16px 0 6px}
+.row2{display:flex;gap:10px}.row2 input{flex:1;font-size:22px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);letter-spacing:1px;min-height:52px}
+.row2 button{min-height:52px;font-size:18px}
+#hostBox{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}#hostBox summary{cursor:pointer;font-weight:600;color:var(--sky);min-height:44px;display:flex;align-items:center}
+#roomChip b{font-size:20px}
+.linkish{background:none;border:none;color:var(--sky);text-decoration:underline;padding:8px 0;min-height:44px;font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="top">
+<header>
+ <h1>Catapult<small>Principles of Flight · Ch. 1–3</small></h1>
+ <span class="chip hidden" id="roomChip">Room <b id="roomTxt"></b></span>
+ <span class="chip" id="phaseChip">Loading…</span>
+ <span class="chip hidden" id="timer">⏱ <b id="timerTxt">5:00</b></span>
+ <button id="who" type="button">Pilot: —</button>
+ <button id="fsBtn" type="button" class="hidden" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="vertical-align:-3px;margin-inline-end:6px"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
+ <a class="hidden" id="courseBtn" href="./" style="color:#fff;font-weight:600;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);border-radius:8px;padding:5px 10px;text-decoration:none;font-size:14px">Course</a>
+ <span id="viewTabs" class="hidden" role="group" aria-label="View">
+  <button type="button" id="tabTower" aria-pressed="true">Control tower</button>
+  <button type="button" id="tabPilot" aria-pressed="false">As pilot</button>
+ </span>
+</header>
+<div id="banner" class="calm"><span id="bannerTxt">Connecting to the class…</span></div>
+</div>
+<div id="arenaWrap">
+ <canvas id="arena" aria-label="3D flight field: a cliff with catapults and a landing field"></canvas>
+ <ol id="lbOverlay" class="hidden" aria-label="Leaderboard"></ol>
+ <div id="noGL">The 3D field did not load on this device. Flights still work.</div>
+ <div id="debrief" class="hidden" role="status"></div>
+ <div id="hud"><h3 id="hudT">Flight field</h3><div id="hudB" class="note" style="color:#dbe7ff">The catapult sits on the edge of an 8 m cliff. Drag to turn the camera.</div></div>
+ <div id="cams" role="group" aria-label="Camera">
+  <button type="button" data-cam="over" aria-pressed="true">Overview</button>
+  <button type="button" data-cam="side">Side</button>
+  <button type="button" data-cam="back">Behind</button>
+  <button type="button" data-cam="top">Top</button>
+  <button type="button" data-cam="follow">Follow</button>
+  <button type="button" id="replayAll" class="hidden">Replay all</button>
+  <button type="button" id="presentBtn" class="hidden" aria-pressed="false">Present field</button>
+  <button type="button" id="qrBtn2" class="hidden">QR</button>
+ </div>
+</div>
+
+<main>
+<section id="pilotView">
+ <div class="pv card" id="pv">
+  <canvas id="foil" aria-label="Aerofoil section with chord line, mean camber line, relative airflow, lift, drag and total reaction"></canvas>
+  <div class="pvCtl" id="ctls"></div>
+  <div class="pvSide">
+   <p class="sub" id="missionLine">Mission: maximum distance.</p>
+   <div class="presets" id="presets" aria-label="Aircraft purpose"></div>
+   <p class="hint" id="hint" role="status"></p>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="pvAct">
+   <div class="actions">
+    <button type="button" class="pri" id="launch">Practice launch</button>
+    <button type="button" id="ready" class="hidden">I’m ready – lock design</button>
+   </div>
+   <p class="note std">Catapult: 80% pull, 10° rail, the same for everyone. <span id="actNote"></span></p>
+  </div>
+ </div>
+</section>
+
+<section id="towerView" class="hidden">
+ <div class="grid two">
+  <div class="card">
+   <h2>Control tower</h2>
+   <p class="sub">Run the round: lobby → practice → final → results.</p>
+   <div class="phases" id="phaseBtns">
+    <button type="button" data-ph="lobby">1 · Lobby</button>
+    <button type="button" data-ph="practice">2 · Start practice</button>
+    <button type="button" data-ph="final">3 · Final</button>
+    <button type="button" data-ph="results">4 · Results</button>
+   </div>
+   <div class="tw">
+    <div><label for="tMin">Practice time</label><select id="tMin"><option value="3">3 minutes</option><option value="5" selected>5 minutes</option><option value="8">8 minutes</option><option value="10">10 minutes</option></select></div>
+    <div><label>&nbsp;</label><button type="button" id="plus1" style="width:100%">+1 minute</button></div>
+    <div><label for="tMission">Round mission</label><select id="tMission"></select></div>
+    <div><label for="tWind">Wind: <span id="tWindV">0</span></label><input type="range" id="tWind" min="-6" max="8" step="1" value="0"></div>
+    <div><label for="tDens">Field elevation (air density)</label><select id="tDens"></select></div>
+    <div><label class="check"><input type="checkbox" id="tTurb"> Turbulence</label><label class="check"><input type="checkbox" id="tTherm"> Thermal at 55 m</label></div>
+   </div>
+   <div class="actions"><button type="button" class="sky" id="qrBtn">QR code for students</button><button type="button" id="newRound">New round (clears the field)</button></div>
+   <p class="note" id="towerNote"></p>
+  </div>
+  <div class="card">
+   <h2 id="rosterTitle">Pilots</h2>
+   <p class="sub" id="rosterSub">Students appear as soon as they enter their name.</p>
+   <div class="bars" id="classBars"></div>
+  </div>
+ </div>
+ <div class="card" style="margin-top:16px">
+  <h2>Class status</h2>
+  <p class="sub">Designs update with every launch.</p>
+  <div class="scroll" id="roster"></div>
+ </div>
+  <div class="card" id="boardCard" style="margin-top:16px">
+   <h2 id="boardTitle">Final leaderboard</h2>
+   <p class="sub" id="boardSub">Appears once the final launches begin.</p>
+   <div id="podium"></div>
+   <div id="board"></div>
+  </div>
+</section>
+</main>
+
+<div id="landing" class="hidden">
+ <div class="landCard">
+  <h1>Catapult</h1>
+  <p class="sub">Principles of Flight · Ch. 1–3. Design an aerofoil, launch your glider, fly furthest.</p>
+  <form id="joinForm"><label for="joinCode">Room code</label>
+   <div class="row2"><input id="joinCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. FLY-482"><button class="pri" type="submit">Join</button></div></form>
+  <p class="note" id="landMsg" role="status"></p>
+  <details id="hostBox"><summary>I’m the instructor: create a room</summary>
+   <form id="hostForm"><label for="hostPin">Choose a PIN of 4–8 digits. You need it to open the control tower on another device.</label>
+    <div class="row2"><input id="hostPin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN"><button class="sky" type="submit">Create room</button></div></form>
+  </details>
+ </div>
+</div>
+<dialog id="pinDlg"><form method="dialog" id="pinForm">
+ <h2>Instructor sign-in</h2>
+ <p class="sub" style="margin:6px 0 0">Enter the PIN you chose when you created this room.</p>
+ <input id="pinIn" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN">
+ <p class="note" id="pinMsg" role="status"></p>
+ <div class="actions"><button type="button" id="pinCancel">Cancel</button><button type="submit" class="sky">Open control tower</button></div>
+</form></dialog>
+<div id="qrOverlay" class="hidden" role="dialog" aria-label="Join QR code">
+ <div class="qrCard">
+  <div id="qrSvg"></div>
+  <div class="qrTxt">
+   <h2>Scan to join the catapult</h2>
+   <ol><li>Open the iPad camera and scan the code.</li><li>Type your name and tap “To the catapult”.</li><li>The game opens full screen. No account needed.</li></ol>
+   <p style="font-size:22px;margin:8px 0">Room code <b id="qrCode" style="font-size:34px;letter-spacing:1px"></b></p>
+   <p class="note" id="qrUrl"></p>
+   <button type="button" class="pri" id="qrClose">Close</button>
+  </div>
+ </div>
+</div>
+
+<dialog id="nameDlg">
+ <form method="dialog" id="nameForm">
+  <h2>What’s your name, pilot?</h2>
+  <p class="sub" style="margin:6px 0 0">Your name appears next to your catapult and on the leaderboard.</p>
+  <input id="nameIn" maxlength="20" autocomplete="off" placeholder="e.g. Maria K.">
+  <button type="submit" class="pri" style="width:100%">To the catapult</button>
+  <button type="button" class="linkish" id="iAmHost">I’m the instructor</button>
+ </form>
+</dialog>
+
+<script>
+const PHYS=(()=>{
+let KD=3;
+const g=9.81,RAD=Math.PI/180,H0=8,EMAX=26,ETA_C=.8,AR=7,CLA=2*Math.PI/(1+2/AR)*RAD; // per degree
+const DENS=[{n:'Sea level',rho:1.225},{n:'1500 m',rho:1.058},{n:'3000 m',rho:.909}];
+const MISSIONS={
+ dist:{n:'Maximum distance',d:'Whoever flies furthest wins.',u:'m'},
+ time:{n:'Maximum flight time',d:'Whoever stays airborne longest wins.',u:'s'},
+ spot:{n:'Spot landing',d:'Land as close as you can to the target at 40 m.',u:'m',target:40}
+};
+// NACA 4-digit: m = max camber (fraction), p = position of max camber (fraction), t = thickness (fraction)
+function shape(m,p,t,N=60){
+ const up=[],lo=[],cam=[];
+ for(let i=0;i<=N;i++){
+  const b=i/N*Math.PI,x=(1-Math.cos(b))/2;
+  const yt=5*t*(.2969*Math.sqrt(x)-.126*x-.3516*x*x+.2843*x**3-.1036*x**4);
+  let yc=0,dy=0;
+  if(m>0){if(x<p){yc=m/(p*p)*(2*p*x-x*x);dy=2*m/(p*p)*(p-x);}else{yc=m/((1-p)**2)*((1-2*p)+2*p*x-x*x);dy=2*m/((1-p)**2)*(p-x);}}
+  const th=Math.atan(dy);
+  up.push([x-yt*Math.sin(th),yc+yt*Math.cos(th)]);lo.push([x+yt*Math.sin(th),yc-yt*Math.cos(th)]);cam.push([x,yc]);
+ }
+ return {up,lo,cam};
+}
+function derive(D,env){
+ const m=D.camber/100,p=D.campos/100,t=D.thick/100,S=D.area,b=Math.sqrt(S*AR),c=S/b;
+ const a0L=-D.camber*(.75+.8*p);                         // zero-lift AoA (deg)
+ let acrit=t<.15?8+(t-.04)/.11*7:15-(t-.15)/.09*2.5;      // thin wings stall early
+ acrit+=D.camber*.25;
+ const clmax=CLA*(acrit-a0L);
+ const CLd=Math.max(.1,m*11);                             // camber "design" lift coefficient
+ const cdp=.0105*(1+2*t+60*t**4)+.012*(m*10)**2*.05;     // profile drag grows with thickness
+ const k=1/(Math.PI*.8*AR);
+ const mass=.09+S*(.55+2.2*t*.2)+.03;                     // fuselage + wing structure
+ const W=mass*g,rho=env.rho;
+ const cl=aoa=>{const a=aoa-a0L;if(aoa<=acrit)return CLA*a;const o=aoa-acrit;return clmax*(1-.45*Math.min(1,o/4));};
+ const cd=aoa=>{const L=cl(aoa);let d=cdp+.025*(L-CLd)**2+.0012*D.camber+k*L*L+.012;if(aoa>acrit)d+=.05+.02*(aoa-acrit);return d;};
+ const CL=cl(D.aoa),CD=cd(D.aoa),LD=CL/CD,stalled=D.aoa>acrit;
+ const Vg=CL>.02?Math.sqrt(2*W/(rho*S*CL)):null;
+ const E=EMAX*(D.pull/100)**2,V0=Math.sqrt(2*ETA_C*E/mass);
+ const strength=(1.5+t*100*.55)*(.2/S)**.3;                 // how much force (×W) the wing can take
+ // best LD scan
+ let best={LD:0,aoa:0};for(let a=-4;a<=20;a+=.25){const v=cl(a)/cd(a);if(v>best.LD)best={LD:v,aoa:a};}
+ const cp=CL>.05?.25+(.025*D.camber)/CL*.6:null;           // centre of pressure moves aft as CL falls (cambered)
+ return {m,p,t,S,b,c,a0L,acrit,clmax,CLd,cdp,k,mass,W,rho,cl,cd,CL,CD,LD,stalled,Vg,E,V0,strength,best,cp,
+  phi:D.angle*RAD,aoa:D.aoa,naca:`${Math.round(D.camber)}${Math.round(D.campos/10)}${String(Math.round(D.thick)).padStart(2,'0')}`,
+  nLaunch:.5*rho*V0*V0*S*Math.max(CL,0)/W};
+}
+function rng(seed){let s=seed>>>0||1;return()=>((s=Math.imul(s^(s>>>15),2246822507)^Math.imul(s^(s>>>13),3266489909),(s^=s>>>16)>>>0)/4294967296);}
+function simulate(P,env,opt={}){
+ const dt=1/500,R=rng(opt.seed||7),ph=[0,1,2,3].map(()=>R()*6.283);
+ const V0=P.V0*Math.sqrt(opt.bonus?1.1:1);
+ let t=0,x=0,y=H0,vx=V0*Math.cos(P.phi),vy=V0*Math.sin(P.phi),next=0,broken=false,turn=0,gPrev=null;
+ const S=[],ev={maxAlt:y,apexX:0,maxV:V0,maxF:0,brk:null,stallT:0,loop:false,Edrag:0};
+ let gd=0,aEff=P.aoa;
+ while(t<120){
+  let wx=-env.wind,wy=0;
+  if(env.turb){wx+=.8*Math.sin(1.1*t+ph[0])+.4*Math.sin(3.7*t+ph[2]);wy+=.5*Math.sin(2.3*t+ph[1])+.3*Math.sin(5.1*t+ph[3]);}
+  if(env.thermal){const d=(x-55)/12;wy+=1.6*Math.exp(-d*d);}
+  const ax=vx-wx,ay=vy-wy,V=Math.max(Math.hypot(ax,ay),.01),gam=Math.atan2(ay,ax),Q=.5*P.rho*V*V;
+  aEff=P.aoa-Math.max(-8,Math.min(8,gd*KD));   // tailplane damping: path curving up -> AoA eased
+  const CLs=P.cl(aEff),CDs=P.cd(aEff);
+  let L=broken?0:Q*P.S*CLs,D=Q*P.S*(broken?.4:CDs);
+  // aircraft holds its AoA, but a launch too fast makes the lift huge: wing may fail
+  if(!broken&&L>P.strength*P.W){broken=true;ev.brk={t,x,y,F:L/P.W,V};}
+  const Fx=-D*Math.cos(gam)-L*Math.sin(gam),Fy=-D*Math.sin(gam)+L*Math.cos(gam)-P.W;
+  vx+=Fx/P.mass*dt;vy+=Fy/P.mass*dt;x+=vx*dt;y+=vy*dt;t+=dt;
+  ev.Edrag+=D*V*dt;if(!broken&&L/P.W>ev.maxF)ev.maxF=L/P.W;
+  if(gPrev!=null){let d=gam-gPrev;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;turn+=d;gd=gd*.9+.1*(d/dt);if(!ev.loop&&turn>Math.PI*1.2)ev.loop={t,x,y};}
+  gPrev=gam;
+  if(P.stalled)ev.stallT+=dt;
+  if(y>ev.maxAlt){ev.maxAlt=y;ev.apexX=x;ev.apexT=t;}
+  if(t>=next){S.push([+t.toFixed(3),x,y,gam,V,L,D,broken?1:0]);next+=1/30;}
+  if(y<=0)break;
+ }
+ S.push([t,x,0,Math.atan2(vy,vx),Math.hypot(vx,vy),0,0,broken?1:0]);
+ let peaks=0,dir=0,lastMax=-1e9;
+ for(let i=1;i<S.length;i++){const a=S[i-1][2],b=S[i][2];if(b<a){if(dir>0)lastMax=a;dir=-1;}else if(b>a){if(dir<0&&lastMax-a>.3)peaks++;dir=1;}}
+ ev.peaks=peaks;
+ const dist=Math.max(0,x),time=t;
+ let outcome='ok';if(broken)outcome='break';else if(ev.loop)outcome='loop';else if(P.stalled)outcome='stall';
+ return {S,ev,dist,time,outcome,V0,land:{vy,vx},KE0:.5*P.mass*V0*V0,E:P.E*(opt.bonus?1.1:1)};
+}
+function score(r,mission){
+ if(r.outcome==='break')return 0;
+ if(mission==='time')return r.time;
+ if(mission==='spot')return Math.abs(r.dist-MISSIONS.spot.target);
+ return r.dist;
+}
+return {setKD:v=>KD=v,g,RAD,H0,EMAX,ETA_C,DENS,MISSIONS,shape,derive,simulate,score};
+})();
+
+
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script>
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyB7Hx_NBTjsE0DukTfS_V2QznbS3dORjHg",
+  authDomain: "performance-interactive.firebaseapp.com",
+  databaseURL: "https://performance-interactive-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "performance-interactive",
+  storageBucket: "performance-interactive.firebasestorage.app",
+  messagingSenderId: "86545382601",
+  appId: "1:86545382601:web:6e5098fb96e3a4f6356118",
+  measurementId: "G-TK1VQG8395"
+};
+</script>
+<script>window.BUILD_ID="398b62b851";window.GAME="catapult";</script>
+<script>
+/* Firebase connector shared by every page of the platform.
+   window.GAME names the page: 'home', 'catapult' (Day 1), 'lift' (Day 2) ...
+   Each game keeps its data under rooms/{CODE}/games/{GAME}/ (Day 1 keeps its original paths).
+   It presents the same small db/user API the games were written against (window.claude.use). */
+window.FB=(()=>{
+ const cfg=window.FIREBASE_CONFIG||{},qs=new URLSearchParams(location.search);
+ const GAME=window.GAME||'catapult';
+ const PAGES={home:'./',catapult:'catapult.html',lift:'lift.html'};
+ const clean=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,12);
+ const room=clean(qs.get('room'));
+ const configured=!!(window.firebase&&cfg.apiKey&&!/PASTE/.test(cfg.apiKey+cfg.databaseURL));
+ let uid=null,owner=false;
+ const hosts=()=>{try{return JSON.parse(localStorage.getItem('cat.hosts')||'{}')}catch(e){return {}}};
+ const saveHost=(code,pin)=>{try{const h=hosts();h[code]=pin;localStorage.setItem('cat.hosts',JSON.stringify(h))}catch(e){}};
+ if(configured){firebase.initializeApp(cfg);
+  if(cfg.emulator){firebase.auth().useEmulator(cfg.emulator.auth);firebase.database().useEmulator(cfg.emulator.host,cfg.emulator.dbPort);}}
+ const R=p=>firebase.database().ref(p);
+ async function signIn(){if(uid)return uid;const c=await firebase.auth().signInAnonymously();uid=c.user.uid;return uid;}
+ async function claim(code,pin){await R(`rooms/${code}/claims/${uid}`).set(String(pin));saveHost(code,String(pin));return true;}
+ function newCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ',w=L[Math.random()*24|0]+L[Math.random()*24|0]+L[Math.random()*24|0];return w+'-'+String(100+Math.random()*900|0);}
+ async function createRoom(pin){
+  await signIn();
+  for(let i=0;i<6;i++){const code=newCode();
+   try{await R(`rooms/${code}/secret/pin`).set(String(pin));}catch(e){continue;}
+   await claim(code,pin);
+   await R(`rooms/${code}/session/live`).set({phase:'lobby',round:1,practiceEnd:0,practiceMin:5,mission:'dist',wind:0,dens:0,turb:false,thermal:false,created:Date.now()});
+   return code;}
+  throw new Error('Could not create a room');
+ }
+ const docSnap=(id,v)=>({id,exists:v!=null,data:()=>v==null?undefined:v,metadata:{fromCache:false,hasPendingWrites:false}});
+ const err=e=>({code:/permission/i.test(String(e&&e.message||e))?'invalid_argument':'unavailable',message:String(e&&e.message||e)});
+ const base=p=>`rooms/${room}/`+(GAME==='catapult'||GAME==='home'?'':`games/${GAME}/`)+p;
+ const db={
+  doc:p=>({set:d=>R(base(p)).set(JSON.parse(JSON.stringify(d))).catch(e=>{throw err(e)}),
+   update:d=>R(base(p)).update(JSON.parse(JSON.stringify(d))).catch(e=>{throw err(e)}),
+   get:async()=>docSnap(p.split('/').pop(),(await R(base(p)).get()).val()),
+   onSnapshot:(n,e)=>{const h=s=>n(docSnap(p.split('/').pop(),s.val()));R(base(p)).on('value',h,x=>e&&e(err(x)));return()=>R(base(p)).off('value',h);}}),
+  collection:p=>({onSnapshot:(n,e)=>{const h=s=>{const v=s.val()||{},docs=Object.keys(v).map(k=>docSnap(k,v[k]));n({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false},docChanges:()=>[]});};
+   R(base(p)).on('value',h,x=>e&&e(err(x)));return()=>R(base(p)).off('value',h);}})
+ };
+ const pageUrl=g=>(PAGES[g]||'./')+'?room='+encodeURIComponent(room);
+ let ready=null;
+ function start(){
+  if(ready)return ready;
+  ready=(async()=>{
+   await signIn();
+   const ses=await R(`rooms/${room}/session/live`).get().catch(()=>null);
+   if(!ses||!ses.exists())return {missing:true};
+   const pin=hosts()[room];
+   if(pin){try{await claim(room,pin);owner=true;}catch(e){owner=false;}}
+   /* students follow the instructor to "today's game" */
+   if(GAME!=='home')R(`rooms/${room}/platform/current`).on('value',s=>{const g=s.val()||'catapult';
+    if(!owner&&g!==GAME&&PAGES[g])location.replace(pageUrl(g));});
+   return {ok:true};
+  })();
+  return ready;
+ }
+ if(configured&&room){
+  window.claude={use:async name=>{let r;try{r=await start();}catch(e){return null;}if(!r.ok)return null;
+   if(name==='db')return db;
+   if(name==='user')return {id:async()=>uid,isOwner:async()=>owner,can:async()=>true,canEdit:async()=>owner};
+   return null;}};
+ }
+ const dir=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
+ return {configured,room,start,createRoom,GAME,PAGES,pageUrl,
+  isOwner:()=>owner,
+  local:!/^https?:$/.test(location.protocol)||/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname),
+  joinUrl:()=>(/^https?:$/.test(location.protocol)?dir():'https://performancecatapult.netlify.app/')+'?room='+encodeURIComponent(room),
+  go:code=>{location.href='./?room='+encodeURIComponent(clean(code));},
+  setCurrent:g=>R(`rooms/${room}/platform/current`).set(g),
+  onCurrent:cb=>R(`rooms/${room}/platform/current`).on('value',s=>cb(s.val()||'catapult')),
+  async becomeHost(pin){await signIn();await claim(room,pin);},
+  clean};
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1=v=>(Math.round(v*10)/10).toFixed(1),f0=v=>Math.round(v).toString(),f2=v=>v.toFixed(2);
+const RAD=Math.PI/180,LANE=5;
+const LS={get(k,d){try{const v=localStorage.getItem('cat.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cat.'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- design state ---------- */
+const HINT0_='Every aircraft is built for a purpose. Pick a type, then adapt it. Tap a slider to learn what it changes.';
+const PULL=80,RAIL=10; /* standard catapult: same pull and rail angle for every student */
+const DEF={camber:2,campos:40,thick:12,aoa:4,area:.2,pull:PULL,angle:RAIL};
+let D={...DEF,...LS.get('design',{}),pull:PULL,angle:RAIL};
+const PRESETS=[
+ {k:'glider',n:'Glider',d:'Long distance for little height lost',v:{camber:4,campos:40,thick:9,aoa:6,area:.24}},
+ {k:'trainer',n:'Trainer',d:'Gentle, safe, predictable',v:{camber:2,campos:40,thick:12,aoa:4,area:.2}},
+ {k:'fighter',n:'Fighter',d:'Thin aerofoil for high speed',v:{camber:0,campos:40,thick:6,aoa:2,area:.14}},
+ {k:'cargo',n:'Transport',d:'Thick, highly cambered, lots of lift',v:{camber:6,campos:40,thick:18,aoa:8,area:.28}}
+];
+const FOIL_CTL=[
+ {k:'camber',l:'Camber',min:0,max:9,step:1,u:'% chord',h:'Maximum camber: how far the mean camber line sits from the chord line. 0 = symmetrical aerofoil.'},
+ {k:'campos',l:'Camber position',min:20,max:60,step:10,u:'% chord',h:'Position of maximum camber: where the hump of the mean camber line sits, measured from the leading edge.'},
+ {k:'thick',l:'Thickness',min:4,max:24,step:1,u:'% chord',h:'Maximum thickness. Thin = little drag, high speed, earlier stall, weaker. Thick = gentle stall, room for a spar, more drag.'},
+ {k:'aoa',l:'Angle of attack',min:-2,max:18,step:.5,u:'°',h:'The angle between the chord line and the relative airflow (RAF). The aircraft holds it for the whole flight.'}
+];
+const PAD_CTL=[
+ {k:'area',l:'Wing area',min:.12,max:.32,step:.01,u:'m²',h:'A bigger wing gives more lift, but it is heavier.',fmt:v=>v.toFixed(2)}
+];
+
+/* ---------- shared state ---------- */
+const DEFS={phase:'lobby',round:1,practiceEnd:0,practiceMin:5,mission:'dist',wind:0,dens:0,turb:false,thermal:false};
+const ST={db:null,user:null,me:null,owner:false,solo:true,session:{...DEFS},pilots:new Map(),mine:null,pilotsLoaded:false,view:'pilot',
+ callsign:LS.get('callsign',''),localPrac:[],flying:null};
+const envNow=()=>{const s=ST.session;return {rho:PHYS.DENS[s.dens|0]?.rho||1.225,wind:+s.wind||0,turb:!!s.turb,thermal:!!s.thermal};};
+const mission=()=>PHYS.MISSIONS[ST.session.mission]||PHYS.MISSIONS.dist;
+
+/* ---------- controls ---------- */
+function ctlHTML(c){const v=D[c.k];return `<div class="ctl"><label for="c_${c.k}">${c.l}</label><output id="o_${c.k}">${(c.fmt||(x=>x))(v)} <small>${c.u}</small></output><input type="range" id="c_${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${v}"><div class="hint">${c.h}</div></div>`;}
+$('#hint').textContent=HINT0_;
+$('#ctls').innerHTML=[...FOIL_CTL,...PAD_CTL].map(ctlHTML).join('');
+$('#presets').innerHTML=PRESETS.map(p=>`<button type="button" data-p="${p.k}"><b>${p.n}</b><small>${p.d}</small></button>`).join('');
+for(const c of [...FOIL_CTL,...PAD_CTL]){
+ $('#c_'+c.k).addEventListener('input',e=>{if(locked())return;D[c.k]=+e.target.value;syncCtl();showHint(c);});
+ for(const ev of ['pointerdown','focus'])$('#c_'+c.k).addEventListener(ev,()=>showHint(c));
+}
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||locked())return;const p=PRESETS.find(x=>x.k===b.dataset.p);Object.assign(D,p.v);syncCtl(true);$('#hint').innerHTML=`<b>${p.n}.</b> ${p.d}. Every aircraft is built for a purpose: now adapt it to your mission.`;});
+function showHint(c){$('#hint').innerHTML=`<b>${c.l}.</b> ${c.h}`;}
+function syncCtl(setInputs){
+ for(const c of [...FOIL_CTL,...PAD_CTL]){if(setInputs)$('#c_'+c.k).value=D[c.k];$('#o_'+c.k).innerHTML=`${(c.fmt||(x=>x))(D[c.k])} <small>${c.u}</small>`;}
+ LS.set('design',D);updateDerived();
+}
+
+/* ---------- derived numbers ---------- */
+let P=null;
+function updateDerived(){
+ P=PHYS.derive(D,envNow());
+ const sMargin=P.acrit-D.aoa,load=P.nLaunch/P.strength;
+ const cls=(c,cond)=>cond;
+ const stat=(k,v,u,c='',extra='')=>`<div class="stat ${c}"><div class="k">${k}</div><div class="v">${v} <small>${u}</small></div>${extra}</div>`;
+ $('#stats').innerHTML=[
+  stat('Aerofoil','NACA '+P.naca,''),
+  stat('Lift coefficient C<sub>L</sub>',f2(P.CL),''),
+  stat('Lift/drag ratio',f1(P.LD),'L/D',P.LD>11?'ok':P.LD>8?'':'warn'),
+  stat('Critical angle (stall)',f1(P.acrit),'°',sMargin<0?'bad':sMargin<2?'warn':'ok'),
+  stat('Glide speed',P.Vg?f1(P.Vg):'—','m/s'),
+  stat('Mass',f0(P.mass*1000),'g'),
+  stat('Launch speed',f1(P.V0),'m/s'),
+  stat('Launch load / strength',f1(P.nLaunch)+'×','of '+f1(P.strength)+'×',load>1?'bad':load>.8?'warn':'ok',
+   `<div class="meter" title="Load at launch compared with wing strength"><i style="width:${Math.min(100,load*100)}%;background:${load>1?'var(--bad)':load>.8?'var(--warn)':'var(--ok)'}"></i></div>`)
+ ].join('');
+ drawFoil();
+ if(R3)R3.setOwnCatapult();
+}
+
+/* ---------- aerofoil lab canvas ---------- */
+const foil=$('#foil');
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+function css(v){probe.style.color=`var(${v})`;return getComputedStyle(probe).color||'#888';}
+function arrow(x,a,y1,x2,y2,col,w=3,head=10){const c=x;c.strokeStyle=col;c.fillStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(a,y1);c.lineTo(x2,y2);c.stroke();const an=Math.atan2(y2-y1,x2-a);c.beginPath();c.moveTo(x2,y2);c.lineTo(x2-head*Math.cos(an-.4),y2-head*Math.sin(an-.4));c.lineTo(x2-head*Math.cos(an+.4),y2-head*Math.sin(an+.4));c.closePath();c.fill();}
+function label(c,t,x,y,col,align='left',size=13,bg){c.font=`600 ${size}px Barlow,sans-serif`;c.textAlign=align;c.textBaseline='middle';if(bg){const w=c.measureText(t).width;const x0=align==='left'?x-3:align==='right'?x-w-3:x-w/2-3;c.fillStyle=bg;c.fillRect(x0,y-size*.7,w+6,size*1.4);}c.fillStyle=col;c.fillText(t,x,y);}
+function drawFoil(){
+ if(!P)return;
+ const dpr=Math.min(devicePixelRatio||1,2),W=foil.clientWidth,H=foil.clientHeight;
+ if(!W)return;
+ foil.width=W*dpr;foil.height=H*dpr;const c=foil.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+ const ink=css('--ink'),mute=css('--mute'),sky=css('--sky'),acc='#ff5a1f',lift=css('--lift'),drag=css('--drag'),bgc=css('--panel');
+ const narrow=W<520,C=W*(narrow?.54:.52),cx=W*(narrow?.38:.36),cy=H*.66,a=D.aoa*RAD;
+ const T=(x,y)=>{const X=(x-.25)*Math.cos(a)+y*Math.sin(a),Y=-(x-.25)*Math.sin(a)+y*Math.cos(a);return [cx+X*C,cy-Y*C];};
+ // relative airflow
+ c.setLineDash([]);
+ for(let i=0;i<5;i++){const y=cy-H*.34+i*H*.17;if(Math.abs(y-cy)<20)continue;arrow(c,14,y,58,y,sky,2,8);}
+ label(c,'Relative airflow (RAF)',14,H-14,sky,'left',13);
+ const sh=PHYS.shape(D.camber/100,D.campos/100,D.thick/100,70);
+ // aerofoil body
+ c.beginPath();sh.up.forEach((p,i)=>{const [x,y]=T(p[0],p[1]);i?c.lineTo(x,y):c.moveTo(x,y);});
+ [...sh.lo].reverse().forEach(p=>{const [x,y]=T(p[0],p[1]);c.lineTo(x,y);});c.closePath();
+ c.fillStyle=css('--foil');c.fill();c.strokeStyle=ink;c.lineWidth=1.5;c.stroke();
+ // stall wake
+ if(P.stalled){c.strokeStyle=drag;c.lineWidth=1.5;for(let i=0;i<4;i++){const [x,y]=T(.45+i*.2,.08+D.thick/200);c.beginPath();c.arc(x+i*6,y-8-i*4,7+i*2,0,5);c.stroke();}
+  const [sx,sy]=T(.7,.25);label(c,'Flow separation – STALL',sx,sy-14,drag,'center',14,bgc);}
+ // chord line (extended forward to show AoA)
+ const [lx,ly]=T(0,0),[tx,ty]=T(1,0);
+ c.setLineDash([6,5]);c.strokeStyle=ink;c.lineWidth=1.3;c.beginPath();c.moveTo(lx-(tx-lx)*.25,ly-(ty-ly)*.25);c.lineTo(tx,ty);c.stroke();
+ // mean camber line
+ c.setLineDash([2,4]);c.strokeStyle=acc;c.lineWidth=2.2;c.beginPath();sh.cam.forEach((p,i)=>{const [x,y]=T(p[0],p[1]);i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();c.setLineDash([]);
+ // AoA arc at LE between RAF (horizontal) and chord
+ const ar=C*.22;c.strokeStyle=mute;c.lineWidth=1;c.beginPath();c.moveTo(lx-ar*1.15,ly);c.lineTo(lx,ly);c.stroke();
+ if(Math.abs(a)>.003){c.strokeStyle=ink;c.lineWidth=1.5;c.beginPath();c.arc(lx,ly,ar,Math.PI,Math.PI-a,a>0);c.stroke();}
+ label(c,`α = ${D.aoa}°`,lx-ar-6,ly+(a>0?-ar*Math.sin(a)/2-4:12),ink,'right',15,bgc);
+ // labels LE/TE, chord, camber
+ label(c,'Leading edge',lx-4,ly+20,mute,'right',12);
+ label(c,'Trailing edge',narrow?tx:tx+6,ty+14,mute,narrow?'right':'left',12);
+ const [chx,chy]=T(.62,-.03);label(c,'Chord line',chx,chy+(D.thick/100)*C*.45+24,ink,'center',12,bgc);
+ const [m1x,m1y]=T(.7,sh.cam[49][1]),[m2x,m2y]=T(.72,sh.cam[49][1]+D.thick/100*.6+.08);
+ c.strokeStyle=acc;c.lineWidth=1;c.beginPath();c.moveTo(m1x,m1y);c.lineTo(m2x,m2y);c.stroke();
+ label(c,D.camber>0?'Mean camber line':'Mean camber line = chord line',m2x,m2y-8,acc,'left',12,bgc);
+ // max thickness marker at 30%
+ const yt=D.thick/200,[u1,u2]=T(.3,sh.cam[Math.round(.3*70)]?.[1]+yt||yt),[d1,d2]=T(.3,(sh.cam[21]?.[1]||0)-yt);
+ c.strokeStyle=mute;c.lineWidth=1;c.beginPath();c.moveTo(u1,u2);c.lineTo(d1,d2);c.stroke();
+ label(c,`Max thickness ${D.thick}%`,d1-6,d2+14,mute,'right',12,bgc);
+ // forces at centre of pressure
+ const cpx=Math.min(.6,Math.max(.15,P.cp??.3)),[px,py]=T(cpx,D.camber/100*.8);
+ const scale=H*.4,Lp=Math.max(-.4,Math.min(1.35,P.CL))*scale,Dp=Math.min(.12,P.CD)*scale*5;
+ arrow(c,px,py,px,py-Lp,lift,3.5);arrow(c,px,py,px+Dp,py,drag,3.5);
+ arrow(c,px,py,px+Dp,py-Lp,'#ff5a1f',4,12);
+ c.strokeStyle=mute;c.setLineDash([3,3]);c.lineWidth=1;c.beginPath();c.moveTo(px,py-Lp);c.lineTo(px+Dp,py-Lp);c.lineTo(px+Dp,py);c.stroke();c.setLineDash([]);
+ c.fillStyle=ink;c.beginPath();c.arc(px,py,4.5,0,7);c.fill();
+ label(c,'Lift L ⊥ RAF',px-8,py-Lp*.75,lift,'right',13,bgc);
+ label(c,'Drag D ∥ RAF (×5)',px+Dp+10,py-Math.max(14,Lp*.18),drag,'left',12,bgc);
+ label(c,'Total reaction TR',px+Dp*.5+12,py-Lp*.5,'#ff5a1f','left',14,bgc);
+ label(c,'Centre of pressure (CP)',px+8,py+D.thick/100*C*.45+44,ink,'left',12,bgc);
+ // inset CL–alpha chart
+ const gw=narrow?W*.36:Math.min(190,W*.28),gh=narrow?66:86,gx=W-gw-10,gy=10;
+ c.fillStyle=bgc;c.globalAlpha=.85;c.fillRect(gx-6,gy-4,gw+12,gh+26);c.globalAlpha=1;
+ c.strokeStyle=mute;c.lineWidth=1;c.strokeRect(gx,gy,gw,gh);
+ const amin=-4,amax=22,cmax=2.2,X=a1=>gx+(a1-amin)/(amax-amin)*gw,Y=cl=>gy+gh-(cl+.3)/(cmax+.3)*gh;
+ c.beginPath();for(let a1=amin;a1<=amax;a1+=.25){const v=P.cl(a1);a1===amin?c.moveTo(X(a1),Y(v)):c.lineTo(X(a1),Y(v));}c.strokeStyle=sky;c.lineWidth=2;c.stroke();
+ c.setLineDash([3,3]);c.strokeStyle=drag;c.beginPath();c.moveTo(X(P.acrit),gy);c.lineTo(X(P.acrit),gy+gh);c.stroke();c.setLineDash([]);
+ c.fillStyle='#ff5a1f';c.beginPath();c.arc(X(D.aoa),Y(P.CL),4.5,0,7);c.fill();
+ label(c,'C_L – α',gx+4,gy+10,ink,'left',12);label(c,`critical α ${f1(P.acrit)}°`,X(P.acrit)-3,gy+gh+12,drag,'right',11);
+}
+new ResizeObserver(()=>drawFoil()).observe(foil);
+
+/* ---------- 3D arena ---------- */
+let R3=null;
+const COLORS=['#ff5a1f','#1f6fe0','#16a34a','#d61f69','#a855f7','#eab308','#0891b2','#dc2626','#65a30d','#f97316','#4f46e5','#0d9488','#be185d','#ca8a04','#2563eb','#9333ea','#059669','#e11d48','#7c3aed','#0284c7','#84cc16','#c2410c'];
+function init3D(){
+ if(!window.THREE||!THREE.OrbitControls){$('#noGL').style.display='grid';return;}
+ let renderer;try{renderer=new THREE.WebGLRenderer({canvas:$('#arena'),antialias:true});}catch(e){$('#noGL').style.display='grid';return;}
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ const scene=new THREE.Scene(),SKY=0x9ccbff;scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,180,520);
+ const camera=new THREE.PerspectiveCamera(42,1,.3,1500);
+ const controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.49;controls.minDistance=6;controls.maxDistance=420;
+ scene.add(new THREE.HemisphereLight(0xdcecff,0x3d5a26,.62));
+ const sun=new THREE.DirectionalLight(0xfff4e0,.7);sun.position.set(60,140,80);scene.add(sun);
+ const H0=PHYS.H0;
+ const M=(col,o={})=>new THREE.MeshLambertMaterial({color:col,...o});
+ // field stripes
+ for(let i=0;i<26;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(10,260),M(i%2?0x4f8a35:0x5a963d));m.rotation.x=-Math.PI/2;m.position.set(5+i*10,0,0);scene.add(m);}
+ const far=new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),M(0x4a8231));far.rotation.x=-Math.PI/2;far.position.set(200,-.05,0);scene.add(far);
+ // cliff plateau
+ const cliff=new THREE.Mesh(new THREE.BoxGeometry(80,H0,260),M(0xa08d70));cliff.position.set(-40,H0/2,0);scene.add(cliff);
+ const top=new THREE.Mesh(new THREE.PlaneGeometry(80,260),M(0x557f36));top.rotation.x=-Math.PI/2;top.position.set(-40,H0+.02,0);scene.add(top);
+ for(let i=0;i<30;i++){const s=new THREE.Mesh(new THREE.DodecahedronGeometry(1+Math.random()*1.5),M(0x8c7a5f));s.position.set(.8+Math.random()*1.5,Math.random()*H0*.8,-125+i*8.6);scene.add(s);}
+ // distance lines and labels
+ const lines=new THREE.Group();scene.add(lines);
+ const labelSprite=(txt,col='#0d2a5c',bg='rgba(255,255,255,.9)',w=8)=>{const cv=document.createElement('canvas');cv.width=512;cv.height=128;const c=cv.getContext('2d');c.font='600 64px Barlow, sans-serif';const tw=Math.min(500,c.measureText(txt).width+40);c.fillStyle=bg;c.beginPath();c.roundRect?c.roundRect((512-tw)/2,14,tw,100,24):c.rect((512-tw)/2,14,tw,100);c.fill();c.fillStyle=col;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,256,66);const tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sp.scale.set(w,w/4,1);sp.renderOrder=10;return sp;};
+ for(let d=10;d<=250;d+=10){const m=new THREE.Mesh(new THREE.PlaneGeometry(d%50?.25:.5,200),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:d%50?.55:.9}));m.rotation.x=-Math.PI/2;m.position.set(d,.03,0);lines.add(m);
+  if(d%20===0){const s=labelSprite(d+' m','#0d2a5c','rgba(255,255,255,.9)',12);s.position.set(d,2.2,-58);lines.add(s);}}
+ // trees and clouds
+ for(let i=0;i<40;i++){const g=new THREE.Group(),h=4+Math.random()*5;const tr=new THREE.Mesh(new THREE.CylinderGeometry(.3,.4,h*.35),M(0x6b4f2a));tr.position.y=h*.17;const cn=new THREE.Mesh(new THREE.ConeGeometry(h*.3,h*.8,7),M(0x2f6b34));cn.position.y=h*.55;g.add(tr,cn);
+  const side=i%2?1:-1;g.position.set(Math.random()<.35?-10-Math.random()*60:20+Math.random()*240,0,side*(150+Math.random()*80));if(g.position.x<0)g.position.y=H0;scene.add(g);}
+ for(let i=0;i<14;i++){const g=new THREE.Group();for(let j=0;j<5;j++){const s=new THREE.Mesh(new THREE.SphereGeometry(4+Math.random()*4,10,8),new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x777777}));s.position.set(j*5,Math.random()*2,Math.random()*4);g.add(s);}g.position.set(-80+Math.random()*420,55+Math.random()*40,-200+Math.random()*400);scene.add(g);}
+ // windsock + thermal + target
+ const sock=new THREE.Group();const pole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,5),M(0xdddddd));pole.position.y=2.5;const cone=new THREE.Mesh(new THREE.CylinderGeometry(.5,.25,2.4,10,1,true),M(0xff5a1f,{side:THREE.DoubleSide}));cone.rotation.z=Math.PI/2;cone.position.set(1.2,4.6,0);const sockArm=new THREE.Group();sockArm.position.set(0,0,0);sockArm.add(cone);sock.add(pole,sockArm);sock.position.set(-6,H0,-62);scene.add(sock);
+ const thermal=new THREE.Mesh(new THREE.CylinderGeometry(12,14,70,24,1,true),new THREE.MeshBasicMaterial({color:0xff9a3c,transparent:true,opacity:.07,side:THREE.DoubleSide,depthWrite:false}));thermal.position.set(55,35,0);scene.add(thermal);
+ const thermalLbl=labelSprite('Thermal ↑','#b34700','rgba(255,240,220,.9)',8);thermalLbl.position.set(55,30,-60);scene.add(thermalLbl);
+ const target=new THREE.Group();for(let r=0;r<4;r++){const ring=new THREE.Mesh(new THREE.RingGeometry(r*2.2,r*2.2+1.1,40),new THREE.MeshBasicMaterial({color:r%2?0xffffff:0xe11d48,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.05;target.add(ring);}
+ const tline=new THREE.Mesh(new THREE.PlaneGeometry(.6,200),new THREE.MeshBasicMaterial({color:0xe11d48}));tline.rotation.x=-Math.PI/2;tline.position.y=.04;target.add(tline);
+ const tl=labelSprite('Target 40 m','#fff','rgba(225,29,72,.95)',8);tl.position.set(0,3,-60);target.add(tl);target.position.set(40,0,0);scene.add(target);
+
+ const dyn=new THREE.Group();scene.add(dyn);
+ const live=new THREE.Group();scene.add(live);
+
+ function planeMesh(col,P1){
+  const g=new THREE.Group(),k=3;const b=Math.sqrt(P1.S*7)*k,c=P1.S/(b/k)*k,t=Math.max(.04,(P1.t||.12)*c);
+  const mat=M(col);const fus=new THREE.Mesh(new THREE.BoxGeometry(c*3.4,.16*k/3*2,.16*k/3*2),M(0xf4f4f4));fus.position.x=-c*.9;
+  const wing=new THREE.Mesh(new THREE.BoxGeometry(c,t,b),mat);wing.position.x=0;
+  const tail=new THREE.Mesh(new THREE.BoxGeometry(c*.55,.05,b*.32),mat);tail.position.x=-c*2.4;
+  const fin=new THREE.Mesh(new THREE.BoxGeometry(c*.55,c*.6,.05),mat);fin.position.set(-c*2.4,c*.3,0);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.12*k/3*2,c*.5,8),M(0xf4f4f4));nose.rotation.z=-Math.PI/2;nose.position.x=c*.85;
+  g.add(fus,wing,tail,fin,nose);return g;
+ }
+ function catapult(col,ang,pull){
+  const g=new THREE.Group(),m=M(0x6b4f2a),rail=new THREE.Mesh(new THREE.BoxGeometry(2.4,.12,.25),M(0x444b55));
+  rail.position.set(-1.2*Math.cos(ang),1+.0-1.2*Math.sin(ang)+1.2*Math.sin(ang),0);
+  const railG=new THREE.Group();railG.position.set(0,1.1,0);railG.rotation.z=ang;rail.position.set(-1.2,0,0);railG.add(rail);
+  const band=new THREE.Mesh(new THREE.BoxGeometry(.06+pull*1.2,.05,.9),M(0xff5a1f));band.position.set(-.3-pull*.6,.12,0);railG.add(band);
+  const l1=new THREE.Mesh(new THREE.BoxGeometry(.14,1.1,.14),m);l1.position.set(-.1,.55,.3);const l2=l1.clone();l2.position.z=-.3;
+  const flag=new THREE.Mesh(new THREE.PlaneGeometry(.9,.55),M(new THREE.Color(col),{side:THREE.DoubleSide}));flag.position.set(-2.2,2.2,0);flag.rotation.y=Math.PI/2;
+  const fp=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,2.5),M(0xdddddd));fp.position.set(-2.2,1.25,-.45);flag.position.z=-.45+.0;
+  g.add(railG,l1,l2,fp,flag);g.position.y=H0;return g;
+ }
+ function tube(path,z,col,opacity=1,rad=.18){
+  if(path.length<2)return null;
+  const pts=path.map(p=>new THREE.Vector3(p[1],p[2],z));
+  const curve=new THREE.CatmullRomCurve3(pts);const seg=Math.min(400,path.length*2);
+  const geo=new THREE.TubeGeometry(curve,seg,rad,6,false);
+  const mat=new THREE.MeshLambertMaterial({color:col,transparent:opacity<1,opacity,emissive:new THREE.Color(col).multiplyScalar(.25)});
+  const m=new THREE.Mesh(geo,mat);m.userData.total=geo.index.count;return m;
+ }
+ const shadowLine=(path,z,col)=>{const g=new THREE.BufferGeometry().setFromPoints(path.map(p=>new THREE.Vector3(p[1],.06,z)));return new THREE.Line(g,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.45}));};
+
+ const anims=[];let followTarget=null,camMode='over';
+ function laneZ(i,n){return (i-(n-1)/2)*LANE;}
+ function poseAt(path,t){let i=0;while(i<path.length-2&&path[i+1][0]<t)i++;const a=path[i],b=path[Math.min(i+1,path.length-1)];const u=b[0]>a[0]?Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0]))):1;
+  return {x:a[1]+(b[1]-a[1])*u,y:a[2]+(b[2]-a[2])*u,g:Math.atan2(b[2]-a[2],b[1]-a[1]||1e-6)};}
+
+ // own catapult preview (practice)
+ let ownCat=null;
+ const api={
+  setOwnCatapult(){clearTimeout(api._t);api._t=setTimeout(()=>{if(!ST.flying&&ST.view!=='tower'&&['practice','lobby','ready','timeup'].includes(ST.solo?'practice':ST.session.phase))rebuildArena();},120);},
+  rebuild(list,opts={}){
+   dyn.clear();
+   const n=Math.max(1,list.length);
+   list.forEach((L1,i)=>{
+    const z=L1.z??laneZ(i,n),col=L1.color;
+    if(L1.cat){const cat=catapult(col,(L1.angle||10)*RAD,(L1.pull||60)/100);cat.position.z=z;dyn.add(cat);
+     if(L1.name&&!L1.hideName){const s=labelSprite(L1.name,'#fff',col,6.5);s.position.set(-2.5,H0+4.2,z);dyn.add(s);}}
+    for(const F of L1.flights||[]){
+     const tb=tube(F.path,z,col,F.opacity??1,F.rad??.18);if(!tb)continue;dyn.add(tb);
+     if(F.opacity==null||F.opacity>.6)dyn.add(shadowLine(F.path,z,col));
+     const end=F.path[F.path.length-1];
+     if(F.plane!==false){const pm=planeMesh(col,F.P||{S:.2,t:.12});
+      if(F.broken){pm.children[1].rotation.x=.5;pm.children[1].position.y=.2;}
+      pm.position.set(end[1],.25,z);pm.rotation.z=-.12;dyn.add(pm);
+      const lbl=F.label?labelSprite(F.label,'#fff',col,7):null;if(lbl){lbl.position.set(end[1],3.6,z);dyn.add(lbl);}
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,3),M(0xffffff));pole.position.set(end[1],1.5,z);dyn.add(pole);
+      if(F.animate){tb.geometry.setDrawRange(0,0);pm.visible=false;if(lbl)lbl.visible=false;pole.visible=false;anims.push({tb,pm,lbl,pole,path:F.path,z,t0:performance.now(),dur:F.path[F.path.length-1][0]});}
+     }
+    }
+   });
+   thermal.visible=thermalLbl.visible=!!opts.thermal;target.visible=opts.mission==='spot';
+   const w=opts.wind||0;sockArm.rotation.y=w>0?Math.PI:0;cone.scale.set(1,Math.max(.3,Math.min(1,Math.abs(w)/6)),1);
+  },
+  playLocal(sim,P1,z,col,onDone){
+   live.clear();const pm=planeMesh(col,P1);live.add(pm);
+   const mkA=c=>{const a=new THREE.ArrowHelper(new THREE.Vector3(0,1,0),new THREE.Vector3(),1,c,.8,.5);live.add(a);return a;};
+   const aL=mkA(0x22c55e),aD=mkA(0xef4444),aT=mkA(0xff5a1f),aW=mkA(0x1e293b);
+   const trail=[];const tl=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:col}));live.add(tl);
+   const t0=performance.now(),S=sim.S,dur=S[S.length-1][0];
+   const step=()=>{const t=(performance.now()-t0)/1000;let i=Math.min(S.length-1,Math.floor(t*30));const s=S[i];
+    pm.position.set(s[1],s[2]+.1,z);pm.rotation.z=s[3]+(s[7]?t*6:P1.aoa*RAD);
+    const W=P1.W,k=4,L=s[5]/W*k,Dg=s[6]/W*k*3,g=s[3],o=new THREE.Vector3(s[1],s[2],z+.01);
+    const lv=new THREE.Vector3(-Math.sin(g)*L,Math.cos(g)*L,0),dv=new THREE.Vector3(-Math.cos(g)*Dg,-Math.sin(g)*Dg,0),tv=lv.clone().add(dv);
+    const set=(a,v)=>{const l=v.length();a.visible=l>.05;if(l>.05){a.position.copy(o);a.setDirection(v.clone().normalize());a.setLength(l,Math.min(.8,l*.3),Math.min(.5,l*.2));}};
+    set(aL,lv);set(aD,dv);set(aT,tv);set(aW,new THREE.Vector3(0,-k,0));
+    trail.push(new THREE.Vector3(s[1],s[2],z));tl.geometry.dispose();tl.geometry=new THREE.BufferGeometry().setFromPoints(trail);
+    followTarget=pm.position;
+    hudFlight(s,P1,sim);
+    if(t<dur&&ST.flying)requestAnimationFrame(step);else{followTarget=null;live.clear();onDone&&onDone();}
+   };requestAnimationFrame(step);
+  },
+  stopLocal(){live.clear();followTarget=null;},
+  cam(mode,z=0){camMode=mode;
+   const P={over:[[-22,42,88],[58,0,-4]],near:[[30,12,48],[38,5,z]],side:[[70,12,118],[70,6,0]],back:[[-28,20,z],[70,3,z]],top:[[85,190,.1],[85,0,0]],follow:[[-20,15,z+30],[20,6,z]]}[mode];
+   if(P){camera.position.set(...P[0]);controls.target.set(...P[1]);}
+   $$('#cams [data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===mode));
+  },
+  hasAnims:()=>anims.length>0
+ };
+ function resize(){const w=renderer.domElement.clientWidth,h=renderer.domElement.clientHeight;if(!w)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+ new ResizeObserver(resize).observe(renderer.domElement);resize();
+ api.cam(ST.owner?'over':'near');
+ const loop=now=>{
+  for(let i=anims.length-1;i>=0;i--){const A=anims[i],t=(now-A.t0)/1000,u=Math.min(1,t/A.dur);
+   A.tb.geometry.setDrawRange(0,Math.floor(u*A.tb.userData.total/6)*6);
+   if(u<1){const p=poseAt(A.path,t);A.pm.visible=true;A.pm.position.set(p.x,p.y+.1,A.z);A.pm.rotation.z=p.g;}
+   else{const e=A.path[A.path.length-1];A.pm.position.set(e[1],.25,A.z);A.pm.rotation.z=-.12;if(A.lbl)A.lbl.visible=true;A.pole.visible=true;anims.splice(i,1);}}
+  if(camMode==='follow'&&followTarget){controls.target.lerp(followTarget,.12);const d=new THREE.Vector3(followTarget.x-16,followTarget.y+7,followTarget.z+22);camera.position.lerp(d,.06);}
+  controls.update();renderer.render(scene,camera);requestAnimationFrame(loop);
+ };requestAnimationFrame(loop);
+ return api;
+}
+R3=init3D();
+$('#cams').addEventListener('click',e=>{const b=e.target.closest('[data-cam]');if(b&&R3)R3.cam(b.dataset.cam,myLaneZ());});
+
+/* ---------- HUD ---------- */
+const OUT={ok:['Smooth flight','ok'],stall:['Stall – above the critical angle','bad'],loop:['Loop – too much lift','warn'],break:['The wing broke','bad']};
+function hudIdle(){
+ const s=ST.session,m=mission(),w=+s.wind;
+ $('#hudT').textContent=ST.flying?'Flight in progress':{lobby:'Lobby',practice:'Practice',final:'Final',results:'Results'}[ST.solo?'practice':s.phase]||'Flight field';
+ $('#hudB').innerHTML=`<div class="row"><span><span class="k">Mission</span> ${esc(m.n)}</span><span><span class="k">Wind</span> ${w===0?'calm':Math.abs(w)+' m/s '+(w>0?'headwind':'tailwind')}</span><span><span class="k">Field</span> ${esc(PHYS.DENS[s.dens|0].n)}</span>${s.turb?'<span>Turbulence</span>':''}${s.thermal?'<span>Thermal</span>':''}</div>`;
+}
+function hudFlight(s,P1,sim){
+ const n=s[5]/P1.W;
+ $('#hudT').textContent='Flight in progress';
+ $('#hudB').innerHTML=`<div class="row"><span><span class="k">Time</span> ${f1(s[0])} s</span><span><span class="k">Distance</span> ${f1(s[1])} m</span><span><span class="k">Height</span> ${f1(s[2])} m</span><span><span class="k">Speed</span> ${f1(s[4])} m/s</span><span><span class="k">L/W</span> ${f1(n)}</span></div>
+ <div class="legend"><span><i style="background:#22c55e"></i>Lift L</span><span><i style="background:#ef4444"></i>Drag D (×3)</span><span><i style="background:#ff5a1f"></i>Total reaction TR</span><span><i style="background:#1e293b;outline:1px solid #fff"></i>Weight W</span></div>`;
+}
+
+/* ---------- flights ---------- */
+function compactPath(S){const out=[];for(let i=0;i<S.length;i+=3)out.push([+S[i][0].toFixed(2),+S[i][1].toFixed(2),+S[i][2].toFixed(2)]);const l=S[S.length-1];out.push([+l[0].toFixed(2),+l[1].toFixed(2),0]);return out;}
+function myLaneZ(){
+ const ph=ST.solo?'practice':ST.session.phase;
+ if(ph==='final'||ph==='results'||ST.view==='tower'){const L=lanes();const i=L.findIndex(p=>p.id===ST.me);return i<0?0:laneZ2(i,L.length);}
+ return 0;
+}
+const laneZ2=(i,n)=>(i-(n-1)/2)*LANE;
+function lanes(){ // pilots in this round ordered by join time
+ const r=ST.session.round;return [...ST.pilots].map(([id,p])=>({id,...p})).filter(p=>p.round===r&&p.callsign).sort((a,b)=>(a.joined||0)-(b.joined||0)||String(a.id).localeCompare(String(b.id)));
+}
+const colorOf=(i)=>COLORS[i%COLORS.length];
+const scoreTxt=(f,m=ST.session.mission)=>!f?'—':f.outcome==='break'?'out (wing broke)':m==='time'?f1(f.time)+' s':m==='spot'?f1(Math.abs(f.dist-40))+' m from target':f1(f.dist)+' m';
+
+let lastArenaSig='',seenFinals=new Set(),firstFinalLoad=true;
+function rebuildArena(force){
+ if(!R3)return;
+ const s=ST.session,ph=ST.solo?'practice':s.phase,opts={thermal:s.thermal,mission:s.mission,wind:s.wind};
+ let list=[];
+ if(ph==='final'||ph==='results'){
+  const L=lanes();
+  list=L.map((p,i)=>{const col=colorOf(i),fl=[];const F=p.final;
+   if(F&&F.path&&!(ST.flying&&p.id===ST.me)){const key=p.id+':'+F.at;const anim=ST.replay||(!firstFinalLoad&&!seenFinals.has(key)&&p.id!==ST.me);seenFinals.add(key);
+    fl.push({path:F.path,label:`${p.callsign} · ${scoreTxt(F)}`,P:{S:p.design?.area||.2,t:(p.design?.thick||12)/100},broken:F.outcome==='break',animate:anim});}
+   return {z:laneZ2(i,L.length),color:col,cat:true,angle:p.design?.angle,pull:p.design?.pull,name:p.callsign,hideName:fl.length>0,flights:fl};});
+  firstFinalLoad=false;
+ }else if(ST.view==='tower'&&!ST.solo){
+  const L=lanes();
+  list=L.map((p,i)=>({z:laneZ2(i,L.length),color:colorOf(i),cat:true,angle:p.design?.angle,pull:p.design?.pull,name:p.callsign,
+   flights:p.prac&&p.prac.path?[{path:p.prac.path,label:`${p.callsign} · ${scoreTxt(p.prac)}`,P:{S:p.design?.area||.2,t:(p.design?.thick||12)/100},broken:p.prac.outcome==='break',rad:.12}]:[]}));
+ }else{
+  const fl=ST.localPrac.slice(-6).map((F,i,a)=>({path:F.path,label:i===a.length-1?`Try ${F.n} · ${scoreTxt(F)}`:null,P:F.P,opacity:i===a.length-1?1:.35,rad:i===a.length-1?.18:.1,plane:i===a.length-1,broken:F.outcome==='break'}));
+  list=[{z:0,color:'#ff5a1f',cat:true,angle:D.angle,pull:D.pull,name:ST.callsign||'You',flights:fl}];
+ }
+ R3.rebuild(list,opts);
+}
+
+/* ---------- launch ---------- */
+function myPhase(){
+ if(ST.solo)return 'practice';
+ const s=ST.session,m=mineFresh();
+ if(s.phase==='practice'){if(m.ready)return 'ready';if(s.practiceEnd&&Date.now()>s.practiceEnd)return 'timeup';return 'practice';}
+ if(s.phase==='final')return m.final?'done':'final';
+ return s.phase;
+}
+const locked=()=>['ready','timeup','final','done','results'].includes(myPhase())&&ST.view!=='tower';
+$('#launch').addEventListener('click',()=>{
+ if(ST.flying)return;
+ const ph=myPhase();
+ if(ph!=='practice'&&ph!=='final')return;
+ if(!ST.callsign){askName();return;}
+ const env=envNow(),P1=PHYS.derive(D,env),official=ph==='final';
+ const sim=PHYS.simulate(P1,env,{seed:official?(ST.session.round*97+13):(Date.now()%100000)});
+ const path=compactPath(sim.S);
+ const rec={path,dist:+sim.dist.toFixed(2),time:+sim.time.toFixed(2),outcome:sim.outcome,at:Date.now(),n:ST.localPrac.length+1,P:{S:P1.S,t:P1.t,W:P1.W}};
+ ST.flying=true;hideDebrief();updateUI();
+ const z=official?myLaneZ():0;
+ R3&&(R3.cam('follow',z));
+ const r0=ST.session.round;
+ const done=()=>{ST.flying=false;
+  if(ST.session.round!==r0){rebuildArena();updateUI();hudIdle();return;}
+  if(!official){ST.localPrac.push(rec);}
+  showDebrief(sim,P1,official);rebuildArena();updateUI();hudIdle();R3&&R3.cam(official||ST.view==='tower'?'over':'near',z);};
+ // save
+ if(!ST.solo){
+  const m=mineFresh(),d={...D};
+  if(official){saveMine({final:{path,dist:rec.dist,time:rec.time,outcome:rec.outcome,at:rec.at},design:d});seenFinals.add(ST.me+':'+rec.at);}
+  else{const best=m.pracBest==null?null:m.pracBest;const sc=PHYS.score(sim,ST.session.mission);const better=sim.outcome!=='break'&&(best==null||(ST.session.mission==='spot'?sc<best:sc>best));
+   saveMine({pracN:(m.pracN||0)+1,pracBest:better?+sc.toFixed(2):best,prac:{path,dist:rec.dist,time:rec.time,outcome:rec.outcome,at:rec.at},design:d});}
+ }
+ if(R3){if(official){ /* draw lane context, then fly */ rebuildArena();}
+  R3.playLocal(sim,{...P1,aoa:D.aoa},z,official?colorOf(Math.max(0,lanes().findIndex(p=>p.id===ST.me))):'#ff5a1f',done);}
+ else setTimeout(done,50);
+});
+$('#ready').addEventListener('click',()=>{if(myPhase()!=='practice')return;saveMine({ready:true,design:{...D}});updateUI();});
+
+/* ---------- debrief ---------- */
+function hideDebrief(){$('#debrief').classList.add('hidden');$('#hud').classList.remove('hidden');}
+function showDebrief(sim,P1,official){
+ const o=OUT[sim.outcome]||OUT.ok,m=ST.session.mission,tips=[];
+ if(sim.outcome==='break')tips.push(`At launch the lift reached ${f1(sim.ev.brk.F)}× the weight, but the wing can only take ${f1(P1.strength)}×. A thin aerofoil (${D.thick}%) has little room for a spar. Try a thicker aerofoil, a smaller wing or a smaller angle of attack.`);
+ if(P1.stalled)tips.push(`An angle of attack of ${D.aoa}° is above the critical angle (${f1(P1.acrit)}°). The flow separates from the upper surface, lift drops and drag shoots up: the total reaction tilts backwards.`);
+ if(sim.outcome==='loop')tips.push(`The aircraft looped: at a launch speed of ${f1(sim.V0)} m/s with C_L ${f2(P1.CL)}, lift was far greater than weight. Reduce the angle of attack or the camber.`);
+ if(!P1.stalled&&P1.LD<P1.best.LD*.9&&m!=='spot')tips.push(`At ${D.aoa}° the L/D is ${f1(P1.LD)}. This aerofoil can reach about ${f1(P1.best.LD)}: try a ${P1.best.aoa>D.aoa?'larger':'smaller'} angle of attack. The more lift compared with drag, the more upright the total reaction and the further the glide.`);
+ if(D.camber===0&&m!=='spot')tips.push('A symmetrical aerofoil has its mean camber line on the chord line and gives no lift at 0°. Camber gives more lift at the same angle of attack.');
+ if(D.thick>=17&&m==='dist')tips.push(`A thick aerofoil (${D.thick}%) is strong and stalls gently, but it has more drag. It suits transports, not distance aircraft.`);
+ if(m==='time'&&P1.Vg>5)tips.push('For endurance you want a slow glide: more camber, a bigger wing and a larger angle of attack (without reaching the critical angle).');
+ if(m==='spot')tips.push(sim.dist<40?`You landed ${f1(40-sim.dist)} m short of the target: improve your L/D.`:`You overshot the target by ${f1(sim.dist-40)} m: a lower L/D (more drag) brings you down sooner.`);
+ if(+ST.session.wind>2)tips.push('A headwind reduces your speed over the ground, and so your distance.');
+ const big=m==='time'?f1(sim.time)+' s':m==='spot'?f1(Math.abs(sim.dist-40))+' m':f1(sim.dist)+' m';
+ $('#debrief').classList.remove('hidden');$('#hud').classList.add('hidden');
+ $('#debrief').innerHTML=`<button type="button" class="dbX" aria-label="Close" onclick="hideDebrief()">×</button><h3>${official?'Final flight':'Practice result'} <span class="tag ${o[1]}">${o[0]}</span></h3>
+ <div class="big">${sim.outcome==='break'?'—':big}</div>
+ <p class="note">Distance ${f1(sim.dist)} m · Time ${f1(sim.time)} s · Max height ${f1(sim.ev.maxAlt)} m · Catapult energy ${f1(sim.E)} J</p>
+ <ul>${tips.slice(0,2).map(t=>`<li>${t}</li>`).join('')||'<li>Good flight. Try small changes one at a time to see what improves your mission.</li>'}</ul>`;
+}
+
+/* ---------- db ---------- */
+let wq=Promise.resolve(),sq=Promise.resolve();
+function mineFresh(){
+ const m=ST.mine,r=ST.session.round;
+ if(!m||m.round!==r)return {callsign:ST.callsign,joined:m?.joined||Date.now(),round:r,ready:false,design:{...D},pracN:0,pracBest:null,prac:null,final:null};
+ return m;
+}
+function saveMine(patch){
+ if(ST.solo||!ST.db||!ST.me)return;
+ const doc={...mineFresh(),...patch,callsign:ST.callsign,t:Date.now()};
+ ST.mine=doc;
+ if(ST.relay){sendRelay(doc);return;}
+ wq=wq.then(()=>ST.db.doc('pilots/'+ST.me).set(doc)).catch(e=>{
+  if(ST.room&&(!e||e.code==='invalid_argument'||e.code==='not_granted')){ST.relay=true;sendRelay(ST.mine);return;}
+  $('#actNote').textContent='Not saved to the class ('+(e&&e.code||'error')+').';});
+}
+/* relay: a student who may not write the shared store sends their state as presence; the instructor's page stores it */
+const thin=(path,n)=>{if(!Array.isArray(path))return null;if(path.length<=n)return path.map(q=>[+(+q[0]).toFixed(2),+(+q[1]).toFixed(1),+(+q[2]).toFixed(1)]);const o=[];for(let i=0;i<n;i++){const q=path[Math.round(i*(path.length-1)/(n-1))];o.push([+(+q[0]).toFixed(2),+(+q[1]).toFixed(1),+(+q[2]).toFixed(1)]);}return o;};
+function slimDoc(doc,nf=110,np=40){const d={...doc,callsign:String(doc.callsign||'').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,'').slice(0,20)};
+ if(d.prac)d.prac={...d.prac,path:thin(d.prac.path,np)};if(d.final)d.final={...d.final,path:thin(d.final.path,nf)};delete d.t;
+ const len=JSON.stringify({cat:d}).length;if(len>3900&&nf>20)return slimDoc(doc,Math.floor(nf*.75),Math.max(12,Math.floor(np*.75)));return d;}
+function sendRelay(doc){
+ if(!ST.room){$('#actNote').textContent='No connection to the instructor: this flight stayed on this device only.';return;}
+ ST.room.presence({cat:slimDoc(doc)}).catch(()=>{});
+}
+const relaySeen=new Map(),relayQ=new Map();
+const num=(v,lo,hi,d=0)=>{v=+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
+function cleanFlight(f){if(!f||typeof f!=='object'||!Array.isArray(f.path))return null;
+ return {path:f.path.slice(0,400).filter(q=>Array.isArray(q)).map(q=>[num(q[0],0,200),num(q[1],-50,600),num(q[2],0,300)]),dist:num(f.dist,0,600),time:num(f.time,0,200),outcome:['ok','stall','loop','break'].includes(f.outcome)?f.outcome:'ok',at:num(f.at,0,1e14)};}
+function cleanDoc(c){const d=c.design&&typeof c.design==='object'?c.design:{};
+ return {callsign:String(c.callsign||'Pilot').slice(0,20),joined:num(c.joined,0,1e14),round:num(c.round,0,1e6,1),ready:!!c.ready,
+  design:{camber:num(d.camber,0,9,2),campos:num(d.campos,20,60,40),thick:num(d.thick,4,24,12),aoa:num(d.aoa,-2,18,4),area:num(d.area,.12,.32,.2),pull:num(d.pull,20,100,60),angle:num(d.angle,0,50,10)},
+  pracN:num(c.pracN,0,1e4),pracBest:c.pracBest==null?null:num(c.pracBest,0,1e4),prac:cleanFlight(c.prac),final:cleanFlight(c.final),relay:true,t:Date.now()};}
+function relayIn(peers){
+ for(const p of peers){if(p.isMe||p.kind!=='viewer')continue;const c=p.presence&&p.presence.cat;if(!c||typeof c!=='object')continue;
+  const id=String(p.by||('peer-'+p.peer)).replace(/[^A-Za-z0-9_\-.~:@+]/g,'_').slice(0,120);
+  const sig=JSON.stringify(c);if(relaySeen.get(id)===sig)continue;relaySeen.set(id,sig);
+  const doc=cleanDoc(c),ex=ST.pilots.get(id);
+  if(ex&&ex.round===doc.round&&ex.final&&doc.final&&ex.final.at!==doc.final.at)doc.final=ex.final; // one final per pilot
+  if(ex&&ex.joined&&ex.round===doc.round)doc.joined=ex.joined;
+  const prev=relayQ.get(id)||Promise.resolve();relayQ.set(id,prev.then(()=>ST.db.doc('pilots/'+id).set(doc)).catch(()=>{}));
+ }
+}
+let sTimer=null,pendingSession=null;
+function saveSession(patch){
+ ST.session={...ST.session,...patch};pendingSession=ST.session;onData();
+ clearTimeout(sTimer);sTimer=setTimeout(()=>{const d={...pendingSession};sq=sq.then(()=>ST.db.doc('session/live').set(d)).catch(e=>{$('#towerNote').textContent='Save error: '+(e&&e.code);});},250);
+}
+async function boot(){
+ const C=window.claude;
+ if(C&&C.use){
+  try{ST.user=await C.use('user');}catch(e){}
+  try{ST.db=await C.use('db');}catch(e){}
+  if(ST.user){try{ST.me=await ST.user.id();}catch(e){}try{ST.owner=!!(await ST.user.isOwner());}catch(e){}}
+  try{ST.room=await C.use('room');}catch(e){}
+  if(ST.user&&!ST.owner){try{if((await ST.user.can('data.write'))===false&&ST.room)ST.relay=true;}catch(e){}}
+ }
+ if(!ST.db||!ST.me){ST.solo=true;ST.signedOut=!!C;onData();if(FB.configured&&!FB.room||ST.roomMissing)return;if(!ST.callsign)askName();return;}
+ ST.solo=false;
+ if(ST.owner){ST.view='tower';$('#viewTabs').classList.remove('hidden');R3&&R3.cam('over');if(ST.room)try{ST.room.onPeers(ch=>relayIn(ch.peers),()=>{});}catch(e){}}
+ const slow=setTimeout(()=>{if(!ST.pilotsLoaded)$('#bannerTxt').textContent='Connecting to the class is taking a while… You can keep designing meanwhile.';},10000);
+ ST.db.doc('session/live').onSnapshot(s=>{if(!s.metadata.fromCache)ST.sessionLoaded=true;if(s.exists&&!pendingSession)ST.session={...DEFS,...s.data()};if(pendingSession&&s.exists&&!s.metadata.hasPendingWrites)pendingSession=null;onData();},e=>{});
+ ST.db.collection('pilots').onSnapshot(qs=>{
+  ST.pilots=new Map(qs.docs.map(d=>[d.id,d.data()]));
+  const m=ST.pilots.get(ST.me);if(m)ST.mine={...m};
+  if(!qs.metadata.fromCache&&!ST.pilotsLoaded){ST.pilotsLoaded=true;clearTimeout(slow);
+   if(!ST.owner&&!ST.callsign)askName();}
+  onData();
+ },e=>{clearTimeout(slow);$('#bannerTxt').textContent='Not connected to the class: you are playing solo.';});
+ if(!ST.callsign&&!ST.owner)askName();
+}
+
+/* ---------- name ---------- */
+function askName(){const d=$('#nameDlg');$('#nameIn').value=ST.callsign;try{d.showModal();}catch(e){d.setAttribute('open','');}}
+$('#nameForm').addEventListener('submit',e=>{e.preventDefault();if(!ST.owner)goFS();const v=$('#nameIn').value.trim().slice(0,20);if(!v)return;ST.callsign=v;LS.set('callsign',v);$('#nameDlg').close();
+ if(!ST.solo&&(!ST.owner||ST.mine))saveMine({});updateUI();rebuildArena();});
+$('#who').addEventListener('click',()=>{if(!locked()||ST.owner)askName();});
+
+/* ---------- view tabs ---------- */
+$('#tabTower').addEventListener('click',()=>{ST.view='tower';onData();});
+$('#tabPilot').addEventListener('click',()=>{ST.view='pilot';onData();});
+
+/* ---------- tower ---------- */
+$('#tMission').innerHTML=Object.entries(PHYS.MISSIONS).map(([k,m])=>`<option value="${k}">${m.n}</option>`).join('');
+$('#tDens').innerHTML=PHYS.DENS.map((d,i)=>`<option value="${i}">${d.n} · ρ ${d.rho}</option>`).join('');
+$('#phaseBtns').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(!b)return;const ph=b.dataset.ph,p={phase:ph};
+ if(ph==='practice'){const min=+$('#tMin').value;p.practiceMin=min;p.practiceEnd=Date.now()+min*60000;}
+ saveSession(p);});
+$('#plus1').addEventListener('click',()=>{const s=ST.session;saveSession({practiceEnd:Math.max(Date.now(),s.practiceEnd||0)+60000,phase:'practice'});});
+$('#tMission').addEventListener('change',e=>saveSession({mission:e.target.value}));
+$('#tDens').addEventListener('change',e=>saveSession({dens:+e.target.value}));
+$('#tWind').addEventListener('input',e=>{$('#tWindV').textContent=windTxt(+e.target.value);});
+$('#tWind').addEventListener('change',e=>saveSession({wind:+e.target.value}));
+$('#tTurb').addEventListener('change',e=>saveSession({turb:e.target.checked}));
+$('#tTherm').addEventListener('change',e=>saveSession({thermal:e.target.checked}));
+const nrBtn=$('#newRound');let nrArm=0;
+nrBtn.addEventListener('click',()=>{if(Date.now()-nrArm>4000){nrArm=Date.now();nrBtn.textContent='Tap again to confirm';setTimeout(()=>nrBtn.textContent='New round (clears the field)',4000);return;}
+ nrArm=0;nrBtn.textContent='New round (clears the field)';seenFinals.clear();firstFinalLoad=true;saveSession({round:(ST.session.round||1)+1,phase:'lobby',practiceEnd:0});});
+$('#roster').addEventListener('click',e=>{const b=e.target.closest('[data-reset]');if(!b||!ST.owner)return;const p=ST.pilots.get(b.dataset.reset);if(!p)return;
+ ST.db.doc('pilots/'+b.dataset.reset).set({...p,final:null,ready:false}).catch(()=>{});});
+$('#replayAll').addEventListener('click',()=>{if(!R3)return;seenFinals.clear();firstFinalLoad=false;
+ ST.replay=true;rebuildArena();ST.replay=false;R3.cam('over');});
+const windTxt=w=>w===0?'calm':Math.abs(w)+' m/s '+(w>0?'headwind':'tailwind');
+
+function renderTower(){
+ const s=ST.session,L=lanes(),now=Date.now();
+ $$('#phaseBtns [data-ph]').forEach(b=>b.toggleAttribute('aria-current',false));
+ const cur=$(`#phaseBtns [data-ph="${s.phase}"]`);if(cur)cur.setAttribute('aria-current','step');
+ if(document.activeElement!==$('#tMission'))$('#tMission').value=s.mission;
+ if(document.activeElement!==$('#tDens'))$('#tDens').value=s.dens|0;
+ if(document.activeElement!==$('#tWind')){$('#tWind').value=s.wind||0;$('#tWindV').textContent=windTxt(+s.wind||0);}
+ $('#tTurb').checked=!!s.turb;$('#tTherm').checked=!!s.thermal;
+ const ready=L.filter(p=>p.ready).length,fin=L.filter(p=>p.final).length;
+ $('#rosterTitle').textContent=`Pilots: ${L.length}`;
+ $('#rosterSub').textContent=`Round ${s.round} · Ready ${ready}/${L.length} · Final launches ${fin}/${L.length}`;
+ const m=s.mission;
+ const status=p=>p.final?'<span class="tag ok">Launched</span>':p.ready?'<span class="tag ok">Ready</span>':p.pracN?`<span class="tag warn">Practising</span>`:'<span class="tag">Designing</span>';
+ $('#roster').innerHTML=L.length?`<table class="stack"><thead><tr><th>Pilot</th><th>Status</th><th>Tries</th><th>Best practice</th><th>Final</th><th>Design</th><th></th></tr></thead><tbody>${L.map((p,i)=>{const d=p.design||{};
+  return `<tr><td><span class="sw" style="background:${colorOf(i)}"></span>${esc(p.callsign)}</td><td>${status(p)}</td><td class="num">${+p.pracN||0}</td><td>${p.pracBest==null?'—':esc(m==='time'?f1(p.pracBest)+' s':f1(p.pracBest)+' m')}</td><td>${p.final?esc(scoreTxt(p.final)):'—'}</td>
+  <td>${d.camber!=null?esc(`NACA ${d.camber}${Math.round(d.campos/10)}${String(d.thick).padStart(2,'0')} · α ${d.aoa}° · S ${(+d.area).toFixed(2)}`):'—'}</td>
+  <td>${p.final?`<button type="button" data-reset="${esc(p.id)}" style="min-height:36px;padding:4px 10px;font-size:13px">Retry</button>`:''}</td></tr>`;}).join('')}</tbody></table>`:'<p class="note">No one yet. Share the link with your students.</p>';
+ // class insights
+ const designs=L.map(p=>p.design).filter(Boolean),avg=k=>designs.length?designs.reduce((a,d)=>a+(+d[k]||0),0)/designs.length:0;
+ const finals=L.map(p=>p.final).filter(Boolean),cnt=o=>finals.filter(f=>f.outcome===o).length;
+ const bar=(l,v,max,txt)=>`<div class="r"><span>${l}</span><span class="b"><i style="width:${max?Math.min(100,v/max*100):0}%"></i></span><span>${txt}</span></div>`;
+ $('#classBars').innerHTML=designs.length?[
+  bar('Average camber',avg('camber'),9,f1(avg('camber'))+'%'),
+  bar('Average thickness',avg('thick'),24,f1(avg('thick'))+'%'),
+  bar('Average AoA',avg('aoa'),18,f1(avg('aoa'))+'°'),
+  bar('Set to stall',designs.filter(d=>PHYS.derive(d,envNow()).stalled).length,designs.length,designs.filter(d=>PHYS.derive(d,envNow()).stalled).length+''),
+  finals.length?bar('Wings broke',cnt('break'),finals.length,cnt('break')+''):'',
+  finals.length?bar('Looped',cnt('loop'),finals.length,cnt('loop')+''):''
+ ].join(''):'<p class="note">Class trends will show here (camber, thickness, angle of attack, how many are set to stall).</p>';
+ $('#towerNote').textContent=s.phase==='practice'&&s.practiceEnd?`Practice ends in ${fmtLeft(s.practiceEnd-now)}.`:'';
+}
+const fmtLeft=ms=>{ms=Math.max(0,ms);const t=Math.ceil(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
+
+/* ---------- leaderboard ---------- */
+function renderBoard(){
+ const s=ST.session,L=lanes(),m=s.mission;
+ const rows=L.map((p,i)=>({p,i,f:p.final})).filter(r=>r.f);
+ const val=r=>r.f.outcome==='break'?null:m==='time'?r.f.time:m==='spot'?Math.abs(r.f.dist-40):r.f.dist;
+ rows.sort((a,b)=>{const va=val(a),vb=val(b);if(va==null)return 1;if(vb==null)return -1;return m==='spot'?va-vb:vb-va;});
+ $('#boardTitle').textContent='Leaderboard · '+mission().n;
+ $('#lbOverlay').innerHTML=rows.slice(0,10).map(r=>`<li><span>${esc(scoreTxt(r.f))}</span><i class="sw" style="background:${colorOf(r.i)}"></i>${esc(r.p.callsign)}</li>`).join('')||'<li>Waiting for launches…</li>';
+ if(ST.solo){$('#boardSub').textContent='The leaderboard works when the page is opened as part of the class (shared link).';$('#board').innerHTML='';$('#podium').innerHTML='';return;}
+ $('#boardSub').textContent=rows.length?`${rows.length} of ${L.length} pilots have flown in the final.`:'Appears once the final launches begin.';
+ const top=rows.filter(r=>val(r)!=null).slice(0,3);
+ $('#podium').innerHTML=top.length&&(s.phase==='results')?`<div class="pod">${[1,0,2].map(k=>top[k]?`<div style="background:${colorOf(top[k].i)};height:${[120,150,100][k]}px"><span>${['1st','2nd','3rd'][k]} place</span><b>${esc(top[k].p.callsign)}</b>${esc(scoreTxt(top[k].f))}</div>`:'<span></span>').join('')}</div>`:'';
+ $('#board').innerHTML=rows.length?`<table><thead><tr><th>#</th><th>Pilot</th><th>Result</th><th>Aerofoil</th></tr></thead><tbody>${rows.map((r,k)=>{const d=r.p.design||{};return `<tr class="${r.p.id===ST.me?'me':''}"><td class="num">${val(r)==null?'–':k+1}</td><td><span class="sw" style="background:${colorOf(r.i)}"></span>${esc(r.p.callsign)}</td><td class="num">${esc(scoreTxt(r.f))}</td><td>${d.camber!=null?esc(`NACA ${d.camber}${Math.round(d.campos/10)}${String(d.thick).padStart(2,'0')} · α ${d.aoa}°`):''}</td></tr>`;}).join('')}</tbody></table>`:'';
+}
+
+
+/* ---------- UI orchestration ---------- */
+function updateUI(){
+ const s=ST.session,ph=myPhase(),owner=ST.owner&&ST.view==='tower';
+ $('#who').textContent='Pilot: '+(ST.callsign||'—');
+ $('#tabTower').setAttribute('aria-pressed',ST.view==='tower');$('#tabPilot').setAttribute('aria-pressed',ST.view==='pilot');
+ $('#pilotView').classList.toggle('hidden',owner);$('#towerView').classList.toggle('hidden',!owner);
+ document.body.classList.toggle('pilot',!owner);if(!owner&&ST.present)setPresent(false);
+ $('#presentBtn').classList.toggle('hidden',!owner);$('#qrBtn2').classList.toggle('hidden',!(owner&&ST.present));
+ $('#lbOverlay').classList.toggle('hidden',!(ST.present&&(s.phase==='final'||s.phase==='results')));
+ $('#replayAll').classList.toggle('hidden',!(s.phase==='final'||s.phase==='results')||ST.solo);
+ const names={lobby:'Lobby',practice:'Practice',final:'Final',results:'Results'};
+ $('#phaseChip').textContent=ST.solo?'Solo practice':`Round ${s.round} · ${names[s.phase]||''}`;
+ const showT=!ST.solo&&s.phase==='practice'&&s.practiceEnd;
+ $('#timer').classList.toggle('hidden',!showT);
+ if(showT){const left=s.practiceEnd-Date.now();$('#timerTxt').textContent=fmtLeft(left);$('#timer').classList.toggle('low',left<60000);}
+ const B={
+  solo:['calm',ST.signedOut?'Could not connect to the class. Check the Wi‑Fi and reload the page. Until then you practise solo.':'Solo practice: design, launch and learn.'],
+  lobby:['calm','Lobby: design your aircraft. Your instructor will start practice soon.'],
+  practice:['','Practice: launch as often as you like from your own catapult. When you are happy, tap “I’m ready”.'],
+  ready:['calm','Your design is locked. Wait for the final, where everyone flies in the same field.'],
+  timeup:['calm','Practice time is over and your design is locked. Wait for the final.'],
+  final:['','Final: you get one launch only. Everyone sees your trajectory in the shared field.'],
+  done:['calm','Your final flight is recorded. Watch the others in the field.'],
+  results:['calm','Results: every trajectory stays in the field. Turn the camera and compare.']
+ };
+ let b=ST.solo?B.solo:owner?['calm',{lobby:'Students are designing. When you are ready, tap “Start practice”.',practice:'Practice in progress. The field shows each student’s latest try.',final:'Final: each student launches once. Trajectories stay in the field.',results:'Results. Tap “Replay all” to fly everyone together.'}[s.phase]]:B[ph]||B.lobby;
+ $('#banner').className=b[0];$('#bannerTxt').textContent=b[1];
+ const L=$('#launch'),R=$('#ready');
+ L.textContent=ph==='final'?'Final launch':'Practice launch';
+ L.disabled=!!ST.flying||!(ph==='practice'||ph==='final');
+ R.classList.toggle('hidden',ph!=='practice'||ST.solo);R.disabled=!!ST.flying;
+ $('#pv').classList.toggle('locked',locked());
+ $('#actNote').textContent=ph==='lobby'?'Launches open when practice starts.':locked()&&ph!=='practice'?'Your design is locked.':'';
+ $('#missionLine').textContent='Mission: '+mission().n+'. '+mission().d;
+}
+let lastSig='';
+/* new round from the instructor: every student device starts again from scratch */
+const HINT0='Every aircraft is built for a purpose. Pick a type, then adapt it. Tap a slider to learn what it changes.';
+function checkNewRound(){
+ if(ST.solo||ST.owner||!ST.sessionLoaded)return;
+ const key=location.search+'#'+ST.session.round,prev=LS.get('roundKey',null);
+ if(prev===key)return;
+ LS.set('roundKey',key);
+ D={...DEF};LS.set('design',D);syncCtl(true);
+ ST.localPrac=[];hideDebrief();lastSig='';
+ if(ST.flying){ST.flying=false;R3&&R3.stopLocal();}
+ rebuildArena();if(R3)R3.cam('near',0);
+ $('#hint').innerHTML=prev?'<b>New round.</b> Everything has been reset. '+HINT0:HINT0;
+ if(prev)updateIfNewer();
+}
+/* a new round is a safe moment to pick up a newer version of the game */
+function updateIfNewer(){
+ if(!window.BUILD_ID||!/^https?:$/.test(location.protocol))return;
+ fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/BUILD_ID="(\w+)"/);if(m&&m[1]!==window.BUILD_ID)location.reload();}).catch(()=>{});
+}
+function onData(){
+ checkNewRound();
+ // if locked, adopt the stored design so all devices agree
+ if(!ST.solo&&!ST.owner&&ST.pilotsLoaded&&ST.sessionLoaded&&ST.callsign&&!ST.flying){const mm=ST.mine;if((!mm||mm.round!==ST.session.round||mm.callsign!==ST.callsign)&&ST.joinSig!==ST.session.round+':'+ST.callsign){ST.joinSig=ST.session.round+':'+ST.callsign;saveMine({});}}
+ const m=ST.mine;if(m&&m.round===ST.session.round&&m.design&&locked()&&!ST.owner){const d=m.design;if(JSON.stringify(d)!==JSON.stringify(D)){D={...DEF,...d};syncCtl(true);}}
+ updateUI();if(ST.owner)renderTower();renderBoard();
+ updateDerived();
+ const sig=JSON.stringify([ST.view,ST.session.phase,ST.session.round,ST.session.thermal,ST.session.mission,ST.session.wind,lanes().map(p=>[p.id,p.callsign,p.final&&p.final.at,ST.view==='tower'&&p.prac&&p.prac.at,p.design&&p.design.angle,p.design&&p.design.pull])]);
+ if(sig!==lastSig&&!ST.flying){lastSig=sig;rebuildArena();}
+ if(!ST.flying)hudIdle();
+}
+setInterval(()=>{if(!ST.solo&&ST.session.phase==='practice'){const before=$('#launch').disabled;updateUI();if(ST.owner)renderTower();}},1000);
+/* ---------- fullscreen, presentation, QR ---------- */
+const FE=document.documentElement,fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const fsReq=FE.requestFullscreen||FE.webkitRequestFullscreen;
+function goFS(){if(fsOn()||!fsReq)return;try{const r=fsReq.call(FE);if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+if(fsReq)$('#fsBtn').classList.remove('hidden');
+$('#fsBtn').addEventListener('click',()=>{if(fsOn()){const x=document.exitFullscreen||document.webkitExitFullscreen;try{const r=x.call(document);if(r&&r.catch)r.catch(()=>{});}catch(e){}}else goFS();});
+const fsSync=()=>{const on=fsOn();$('#fsBtn').setAttribute('aria-pressed',on);$('#fsBtn span').textContent=on?'Exit':'Full screen';};
+document.addEventListener('fullscreenchange',fsSync);document.addEventListener('webkitfullscreenchange',fsSync);
+function setPresent(on){ST.present=on;document.body.classList.toggle('present',on);$('#presentBtn').setAttribute('aria-pressed',on);$('#presentBtn').textContent=on?'Back to tower':'Present field';updateUI();}
+$('#presentBtn').addEventListener('click',()=>{const on=!ST.present;if(on)goFS();setPresent(on);if(R3)R3.cam('over');});
+const JOIN_URL=FB.joinUrl();
+function openQR(){$('#qrOverlay').classList.remove('hidden');$('#qrUrl').textContent=JOIN_URL;$('#qrCode').textContent=FB.room;$('#qrUrl').style.color=FB.local?'#c0392b':'';if(FB.local)$('#qrUrl').textContent='This page was opened from a file or a local address, so the code points to '+JOIN_URL+' instead. That is the class site. Best: open the game from that address and create the room there.';
+ const box=$('#qrSvg');if(box.dataset.done)return;
+ if(window.qrcode){try{const q=qrcode(0,'M');q.addData(JOIN_URL);q.make();box.innerHTML=q.createSvgTag({cellSize:10,margin:2,scalable:true});box.dataset.done=1;return;}catch(e){}}
+ box.innerHTML='<p style="font-size:22px;font-weight:600;overflow-wrap:anywhere">'+esc(JOIN_URL)+'</p>';}
+$('#qrBtn').addEventListener('click',openQR);$('#qrBtn2').addEventListener('click',openQR);
+$('#qrClose').addEventListener('click',()=>$('#qrOverlay').classList.add('hidden'));
+$('#qrOverlay').addEventListener('click',e=>{if(e.target.id==='qrOverlay')$('#qrOverlay').classList.add('hidden');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#qrOverlay').classList.add('hidden');});
+const topRO=new ResizeObserver(()=>{FE.style.setProperty('--top',$('#top').offsetHeight+'px');FE.style.setProperty('--hh',$('header').offsetHeight+'px');});topRO.observe($('#top'));
+/* ---------- rooms (Firebase) ---------- */
+function showLanding(msg){$('#landing').classList.remove('hidden');if(msg)$('#landMsg').textContent=msg;setTimeout(()=>$('#joinCode').focus(),50);}
+$('#joinForm').addEventListener('submit',e=>{e.preventDefault();const c=FB.clean($('#joinCode').value);if(c.length<3){$('#landMsg').textContent='Type the room code shown on the board.';return;}FB.go(c);});
+$('#hostForm').addEventListener('submit',async e=>{e.preventDefault();const pin=$('#hostPin').value.trim();
+ if(!/^[0-9]{4,8}$/.test(pin)){$('#landMsg').textContent='The PIN must be 4 to 8 digits.';return;}
+ $('#landMsg').textContent='Creating your room…';
+ try{const code=await FB.createRoom(pin);FB.go(code);}catch(err){const m=String(err&&(err.code||'')+' '+(err.message||''));$('#landMsg').textContent=/admin-restricted|operation-not-allowed/.test(m)?'Anonymous sign-in is turned off. In the Firebase console: Authentication → Sign-in method → Add new provider → Anonymous → Enable → Save. Then reload this page.':/permission|PERMISSION/.test(m)?'The database refused the room. Publish database.rules.json in Realtime Database → Rules, then reload.':'Could not create the room. Check the Firebase setup (see README). '+m;}});
+$('#iAmHost').addEventListener('click',()=>{try{$('#nameDlg').close();}catch(e){}$('#pinMsg').textContent='';$('#pinIn').value='';try{$('#pinDlg').showModal();}catch(e){$('#pinDlg').setAttribute('open','');}});
+$('#pinCancel').addEventListener('click',()=>{$('#pinDlg').close();if(!ST.callsign&&!ST.owner)askName();});
+$('#pinForm').addEventListener('submit',async e=>{e.preventDefault();const pin=$('#pinIn').value.trim();
+ try{await FB.becomeHost(pin);location.reload();}catch(err){$('#pinMsg').textContent='That PIN is not right for this room.';}});
+if(FB.room){$('#roomChip').classList.remove('hidden');$('#roomTxt').textContent=FB.room;}
+if(!FB.configured){$('#joinForm').classList.add('hidden');$('#hostBox').classList.add('hidden');showLanding(!window.firebase?'The Firebase code could not load. Check the internet connection, turn off any content blocker for this site, and reload.':'This copy is not connected to Firebase yet: its project settings are missing.');}
+else if(!FB.room)location.replace('./');
+else if(FB.configured)FB.start().then(r=>{if(r&&r.missing){ST.roomMissing=true;try{$('#nameDlg').close();}catch(e){}showLanding(`Room ${FB.room} was not found. Check the code.`);}}).catch(()=>showLanding('Could not reach Firebase. Check the Wi‑Fi, or the Firebase setup if you are the instructor.'));
+$('#courseBtn').href=FB.pageUrl('home');FB.start().then(()=>{if(FB.isOwner())$('#courseBtn').classList.remove('hidden');}).catch(()=>{});
+window.CATAPULT={ST,myPhase};
+syncCtl(true);onData();boot();
+}
+</script>
+</body>
+</html>

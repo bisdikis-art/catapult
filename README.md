@@ -1,4 +1,10 @@
-# Catapult: Principles of Flight glider game (Firebase version)
+# Principles of Flight: classroom platform (Firebase version)
+
+A 14-day course page with one interactive game per day.
+
+- **Day 1, Catapult:** design a glider (chord, camber, thickness, purpose) and launch it.
+- **Day 2, Lift & Drag:** fly a 3D light aircraft. Lift equation, C_L (angle of attack, camber, thickness), parasite and induced drag, missions and "predict before you see" questions. Units: kt·kg or m/s·N.
+
 
 Students scan a QR code, type their name and play. They don't need an account or a Claude login.
 The instructor creates a room protected by a PIN, then projects the control tower.
@@ -31,6 +37,9 @@ The instructor creates a room protected by a PIN, then projects the control towe
 
 ## In class
 
+The QR code always points to the site's home page. Students are sent to whichever day the instructor chose on the course page (**Send class here**), and they follow automatically when it changes.
+
+
 1. **Instructor:** open the site, then choose **I'm the instructor: create a room**. Pick a PIN and you get a room code such as `KTX-482`. This device becomes the control tower.
 2. Click **QR** and project it. Students scan the code, type their name, and the game goes full screen.
    They can also open the site and type the room code.
@@ -48,7 +57,10 @@ The instructor creates a room protected by a PIN, then projects the control towe
 
 | File | Purpose |
 |---|---|
-| `public/index.html` | The whole game, including your project's config: the only file to host |
+| `public/index.html` | Course page: rooms, the 14 days, joining |
+| `public/catapult.html` | Day 1 game |
+| `public/lift.html` | Day 2 game |
+| `src/`, `build.py` | Sources; run `python3 build.py` to rebuild `public/` |
 | `database.rules.json` | Security rules |
 | `firebase.json` | Hosting and rules deploy settings |
 
