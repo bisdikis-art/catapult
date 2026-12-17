@@ -306,7 +306,7 @@ window.FIREBASE_CONFIG = {
   measurementId: "G-TK1VQG8395"
 };
 </script>
-<script>window.BUILD_ID="6cb47d61a3";window.GAME="lift";</script>
+<script>window.BUILD_ID="704d485580";window.GAME="lift";</script>
 <script>
 /* Firebase connector shared by every page of the platform.
    window.GAME names the page: 'home', 'catapult' (Day 1), 'lift' (Day 2) ...
@@ -601,11 +601,12 @@ function drawChart(d,r){
 function drawPressure(d){
  const cv=$('#pressCv'),dpr=Math.min(devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;if(!W||!ST.pressure)return;
  cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
- const sh=naca(d.camber,d.thick,40),ch=W*.52,ox=W*.25,oy=H*.52,a=-d.aoa*AIR.RAD,k=ch*.06;
- const P=(x,y)=>{const X=(x-.25)*ch,Yy=-y*ch;return [ox+.25*ch+X*Math.cos(a)-Yy*Math.sin(a),oy+X*Math.sin(a)+Yy*Math.cos(a)];};
+ const sh=naca(d.camber,d.thick,40),ch=W*.52,ox=W*.25,oy=H*.52,a=d.aoa*AIR.RAD,k=ch*.06;
+ /* drawn like the 3D side view: nose to the right, relative airflow from the right; positive α raises the leading edge */
+ const P=(x,y)=>{const X=(x-.25)*ch,Yy=-y*ch;return [W-(ox+.25*ch+X*Math.cos(a)-Yy*Math.sin(a)),oy+X*Math.sin(a)+Yy*Math.cos(a)];};
  c.strokeStyle='#1f6fe0';c.fillStyle='#1f6fe0';c.lineWidth=1.4;
- for(const y of [-.32,0,.32]){const yy=oy+y*H;c.beginPath();c.moveTo(4,yy);c.lineTo(ox-12,yy);c.stroke();c.beginPath();c.moveTo(ox-12,yy);c.lineTo(ox-18,yy-3);c.lineTo(ox-18,yy+3);c.fill();}
- c.font='600 10.5px Barlow, sans-serif';c.fillText('RAF',4,oy-.32*H-4);
+ const xe=W-ox+12;for(const y of [-.32,0,.32]){const yy=oy+y*H;c.beginPath();c.moveTo(W-4,yy);c.lineTo(xe,yy);c.stroke();c.beginPath();c.moveTo(xe,yy);c.lineTo(xe+6,yy-3);c.lineTo(xe+6,yy+3);c.fill();}
+ c.font='600 10.5px Barlow, sans-serif';c.textAlign='right';c.fillText('RAF',W-4,oy-.32*H-4);c.textAlign='left';
  c.beginPath();sh.up.forEach((p,i)=>{const q=P(p[0],p[1]);i?c.lineTo(...q):c.moveTo(...q);});[...sh.lo].reverse().forEach(p=>c.lineTo(...P(p[0],p[1])));c.closePath();
  c.fillStyle='#dbe4f0';c.fill();c.strokeStyle='#334155';c.lineWidth=1;c.stroke();
  const arrow=(x0,y0,x1,y1,col)=>{c.strokeStyle=col;c.fillStyle=col;c.lineWidth=1.5;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();const an=Math.atan2(y1-y0,x1-x0);c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-5*Math.cos(an-.45),y1-5*Math.sin(an-.45));c.lineTo(x1-5*Math.cos(an+.45),y1-5*Math.sin(an+.45));c.fill();};
@@ -616,7 +617,7 @@ function drawPressure(d){
    if(C<0)arrow(q[0],q[1],q[0]+nx*L,q[1]+ny*L,'#1f6fe0');else arrow(q[0]+nx*L,q[1]+ny*L,q[0],q[1],'#d9480f');}}
  const w=AIR.wing(d);c.fillStyle='#0f1a2e';c.font='600 11px Barlow, sans-serif';
  c.fillText(`NACA ${d.camber}4${String(d.thick).padStart(2,'0')} · α ${fmt(d.aoa,1)}° · critical ${fmt(w.acrit,1)}°`,4,H-4);
- if(d.aoa>w.acrit){c.fillStyle='#c8282e';c.fillText('Flow separated: STALL',W-118,14);}
+ if(d.aoa>w.acrit){c.fillStyle='#c8282e';c.fillText('Flow separated: STALL',4,14);}
 }
 
 /* =========================================================
