@@ -1,11 +1,11 @@
 /* Firebase connector shared by every page of the platform.
-   window.GAME names the page: 'home', 'catapult' (Day 1), 'lift' (Day 2) ...
+   window.GAME names the page: 'home', 'catapult' (Day 1), 'lift' (Day 2), 'downwash' (Day 3) ...
    Each game keeps its data under rooms/{CODE}/games/{GAME}/ (Day 1 keeps its original paths).
    It presents the same small db/user API the games were written against (window.claude.use). */
 window.FB=(()=>{
  const cfg=window.FIREBASE_CONFIG||{},qs=new URLSearchParams(location.search);
  const GAME=window.GAME||'catapult';
- const PAGES={home:'./',catapult:'catapult.html',lift:'lift.html'};
+ const PAGES={home:'./',catapult:'catapult.html',lift:'lift.html',downwash:'downwash.html'};
  const clean=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,12);
  const room=clean(qs.get('room'));
  const configured=!!(window.firebase&&cfg.apiKey&&!/PASTE/.test(cfg.apiKey+cfg.databaseURL));

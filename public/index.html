@@ -108,16 +108,16 @@ window.FIREBASE_CONFIG = {
   measurementId: "G-TK1VQG8395"
 };
 </script>
-<script>window.BUILD_ID="e0c0b097d5";window.GAME="home";</script>
+<script>window.BUILD_ID="3ebe54ada2";window.GAME="home";</script>
 <script>
 /* Firebase connector shared by every page of the platform.
-   window.GAME names the page: 'home', 'catapult' (Day 1), 'lift' (Day 2) ...
+   window.GAME names the page: 'home', 'catapult' (Day 1), 'lift' (Day 2), 'downwash' (Day 3) ...
    Each game keeps its data under rooms/{CODE}/games/{GAME}/ (Day 1 keeps its original paths).
    It presents the same small db/user API the games were written against (window.claude.use). */
 window.FB=(()=>{
  const cfg=window.FIREBASE_CONFIG||{},qs=new URLSearchParams(location.search);
  const GAME=window.GAME||'catapult';
- const PAGES={home:'./',catapult:'catapult.html',lift:'lift.html'};
+ const PAGES={home:'./',catapult:'catapult.html',lift:'lift.html',downwash:'downwash.html'};
  const clean=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,12);
  const room=clean(qs.get('room'));
  const configured=!!(window.firebase&&cfg.apiKey&&!/PASTE/.test(cfg.apiKey+cfg.databaseURL));
@@ -191,9 +191,10 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DAYS=[
  {n:1,g:'catapult',t:'Catapult',topics:['Total reaction (total aerodynamic force)','Chord line and mean camber line','Thick and thin aerofoils','Every aircraft is built for a purpose']},
- {n:2,g:'lift',t:'Lift & Drag',topics:['Pressure fields and pressure distribution','Lift = C<sub>L</sub> × ½ρV² × S','C<sub>L</sub>: angle of attack, camber, thickness','Parasite and induced drag, C<sub>D</sub>']}
+ {n:2,g:'lift',t:'Lift & Drag',topics:['Pressure fields and pressure distribution','Lift = C<sub>L</sub> × ½ρV² × S','C<sub>L</sub>: angle of attack, camber, thickness','Parasite and induced drag, C<sub>D</sub>']},
+ {n:3,g:'downwash',t:'Downwash & Aspect Ratio',topics:['Wingtip vortices and the trailing vortex system','Downwash, induced and effective angle of attack','Induced drag: D<sub>i</sub> = L × tan α<sub>i</sub>','Aspect ratio and span efficiency']}
 ];
-for(let n=3;n<=14;n++)DAYS.push({n,t:'Coming soon',soon:true,topics:[]});
+for(let n=4;n<=14;n++)DAYS.push({n,t:'Coming soon',soon:true,topics:[]});
 let current='catapult';
 function render(){
  $('#days').innerHTML=DAYS.map(d=>d.soon?`<div class="day soon"><span class="n">Day ${d.n}</span><h2>${d.t}</h2><p class="note" style="margin:0">Tell Claude what you taught that day to add a game.</p></div>`:

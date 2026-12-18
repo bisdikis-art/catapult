@@ -108,7 +108,7 @@ def finish(page, name):
     print('built', name, len(page))
 os.makedirs(os.path.join(HERE, 'public'), exist_ok=True)
 finish(s, 'catapult.html')
-for src, game, name in [('home.html', 'home', 'index.html'), ('lift.html', 'lift', 'lift.html')]:
+for src, game, name in [('home.html', 'home', 'index.html'), ('lift.html', 'lift', 'lift.html'), ('downwash.html', 'downwash', 'downwash.html')]:
     t = open(os.path.join(SRC, src)).read()
     assert '<!--FB-->' in t
     finish(t.replace('<!--FB-->', head(game)), name)

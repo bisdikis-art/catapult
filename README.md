@@ -4,6 +4,7 @@ A 14-day course page with one interactive game per day.
 
 - **Day 1, Catapult:** design a glider (chord, camber, thickness, purpose) and launch it.
 - **Day 2, Lift & Drag:** fly a 3D light aircraft. Lift equation, C_L (angle of attack, camber, thickness), parasite and induced drag, missions and "predict before you see" questions. Units: kt·kg or m/s·N.
+- **Day 3, Downwash & Aspect Ratio:** a 3D wind tunnel driven by a simplified lifting-line vortex model. Tip vortices, downwash and upwash, induced and effective angle of attack, induced drag, aspect-ratio comparison and a momentum view. Guided tour, challenges and projector.
 
 
 Students scan a QR code, type their name and play. They don't need an account or a Claude login.
@@ -60,6 +61,7 @@ The QR code always points to the site's home page. Students are sent to whicheve
 | `public/index.html` | Course page: rooms, the 14 days, joining |
 | `public/catapult.html` | Day 1 game |
 | `public/lift.html` | Day 2 game |
+| `public/downwash.html` | Day 3 game |
 | `src/`, `build.py` | Sources; run `python3 build.py` to rebuild `public/` |
 | `database.rules.json` | Security rules |
 | `firebase.json` | Hosting and rules deploy settings |
