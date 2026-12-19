@@ -5,7 +5,7 @@
 window.FB=(()=>{
  const cfg=window.FIREBASE_CONFIG||{},qs=new URLSearchParams(location.search);
  const GAME=window.GAME||'catapult';
- const PAGES={home:'./',catapult:'catapult.html',lift:'lift.html',downwash:'downwash.html'};
+ const PAGES={home:'./',catapult:'catapult.html',lift:'lift.html',downwash:'downwash.html',design:'design.html'};
  const clean=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,12);
  const room=clean(qs.get('room'));
  const configured=!!(window.firebase&&cfg.apiKey&&!/PASTE/.test(cfg.apiKey+cfg.databaseURL));

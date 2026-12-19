@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design Trade-offs – Principles of Flight · Day 4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eef3fa,#0a101c);--panel:light-dark(#ffffff,#121b2d);--ink:light-dark(#0f1a2e,#e6edf8);--mute:light-dark(#55627a,#93a2bd);
+--line:light-dark(#d7e0ec,#24314a);--sky:light-dark(#1f6fe0,#4b8ff0);--acc:#ff5a1f;--accInk:#fff;--ok:light-dark(#178a4a,#43c47c);--warn:light-dark(#b36b00,#f0b34a);--bad:light-dark(#c8282e,#ff6b6b);
+--lift:light-dark(#178a4a,#43c47c);--drag:light-dark(#c8282e,#ff6b6b);--wt:light-dark(#334155,#cbd5e1);--thr:light-dark(#1f6fe0,#4b8ff0);
+--c1:#7c3aed;--c2:#db2777;--c3:#0891b2;--c4:#ea580c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;line-height:1.05;margin:0}
+h2{font-size:22px}h3{font-size:18px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;min-height:44px;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+button.sky{background:var(--sky);border-color:var(--sky);color:#fff}
+select{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 10px;min-height:44px;font-size:16px}
+.hidden{display:none!important}
+.note{font-size:13px;color:var(--mute)}
+.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:700}
+/* header */
+#top{position:sticky;top:0;z-index:20}
+header{background:#0d2a5c;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 12px}
+header h1{font-size:21px;flex:1 1 auto}header h1 small{font:500 12px Barlow,sans-serif;opacity:.75;margin-inline-start:8px}
+@media(max-width:900px){header h1 small{display:none}}
+header button,header a.hb{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;min-height:34px;padding:4px 10px;font-size:14px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;font-weight:600}
+header button[aria-pressed=true]{background:#fff;color:#0d2a5c}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-weight:600;background:rgba(255,255,255,.12);font-size:14px}
+.chip b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:18px;letter-spacing:.5px}
+#units{display:inline-flex}#units button{border-radius:0}#units button:first-child{border-radius:8px 0 0 8px}#units button:last-child{border-radius:0 8px 8px 0}
+#banner{background:var(--sky);color:#fff;padding:6px 12px;font-weight:600;font-size:14px}
+#banner.go{background:var(--acc)}
+/* 3D airfield */
+#arenaWrap{position:relative;height:clamp(320px,55vh,640px);background:#a9cdef;overflow:hidden}
+#scene{display:block;width:100%;height:100%;touch-action:none}
+#noGL{position:absolute;inset:0;display:none;place-items:center;color:#0d2a5c;font-weight:600;padding:20px;text-align:center}
+.ov{position:absolute;background:rgba(9,20,40,.76);color:#fff;border-radius:12px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#badge{left:10px;top:10px;padding:6px 12px;pointer-events:none;display:flex;align-items:baseline;gap:8px}
+#badge b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:34px;line-height:1}
+#badge span{font-size:13.5px;opacity:.85;line-height:1.2}
+#badge.all b{color:#4ade80}#badge.none b{color:#ff8a8a}
+#spec{left:10px;top:66px;padding:4px 10px;font-size:12.5px;line-height:1.45;pointer-events:none}
+#spec b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:15px}
+#cap{right:10px;top:10px;padding:7px 16px;font-weight:700;font-size:clamp(15px,1.4vw,22px);pointer-events:none;text-align:center;max-width:calc(100% - 195px);line-height:1.25}
+#cap small{display:block;font-weight:500;font-size:.72em;opacity:.85}
+#cap.ok{background:rgba(23,138,74,.9)}#cap.bad{background:rgba(200,40,46,.9)}
+#cams{position:absolute;right:10px;bottom:10px;left:10px;display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;pointer-events:none}
+#cams button{pointer-events:auto;background:rgba(9,20,40,.76);color:#fff;border-color:transparent;min-height:40px;padding:4px 11px;font-size:13.5px}
+#cams button[aria-pressed=true]{background:#fff;color:#0d2a5c}
+#cams #flyBtn{background:var(--acc);font-size:15px;margin-inline-end:auto}
+#cams #flyBtn[aria-pressed=true]{background:#c8282e;color:#fff}
+#flyTag{position:absolute;left:50%;transform:translateX(-50%);bottom:58px;background:rgba(9,20,40,.82);color:#fff;border-radius:12px;padding:5px 14px;font-weight:700;font-size:clamp(15px,1.4vw,24px);pointer-events:none;white-space:nowrap;max-width:70%;overflow:hidden;text-overflow:ellipsis}
+/* panel */
+main{max-width:1280px;margin:0 auto;padding:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.pv{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"task task" "ctl perf"}
+#task{grid-area:task}#ctl{grid-area:ctl}#perf{grid-area:perf}
+.pv.deb{grid-template-areas:"task task" "perf perf"}.pv.deb #ctl,.pv.deb #mass{display:none}
+#task h3{font-size:19px}
+.tline{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.fix{display:inline-block;border-radius:999px;background:var(--bg);border:1px solid var(--line);padding:1px 9px;font-size:13px;font-weight:600}
+.rqs{display:grid;grid-template-columns:1.4em minmax(0,1fr) auto auto minmax(60px,22%);gap:1px 8px;align-items:center;margin-top:6px;font-size:14px}
+.rqs .h{font-size:11.5px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.rqs .ic{font-weight:800;text-align:center}.rqs .ic.ok{color:var(--ok)}.rqs .ic.bad{color:var(--bad)}
+.rqs .nm{font-weight:600;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rqs .nm small{font-weight:500;color:var(--mute);font-size:11.5px;margin-inline-start:5px}
+.rqs .tg{color:var(--mute);white-space:nowrap;text-align:end}
+.rqs .yv{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:18px;font-weight:700;white-space:nowrap;text-align:end}
+.rqs .yv.ok{color:var(--ok)}.rqs .yv.bad{color:var(--bad)}
+.rqs .mb{height:9px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}
+.rqs .mb i{position:absolute;inset:0 auto 0 0;border-radius:5px}
+.rqs .mb s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);text-decoration:none}
+.res{font-size:14px;margin-top:6px}.res.ok{color:var(--ok)}.res.bad{color:var(--bad)}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center;margin:0 0 2px;line-height:1.15}
+.ctl label,.ctl .lb{font-weight:600;font-size:14px}
+.ctl output{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:17px;font-weight:700;color:var(--sky)}
+.ctl output small{font-size:12px;color:var(--mute);font-weight:600}
+.ctl input{grid-column:1/-1;width:100%;height:22px;margin:0;accent-color:var(--acc)}
+.ctl .sg{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:2px 0 3px}
+.ctl .sg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ctl .sg button{min-height:34px;padding:2px 6px;font-size:13.5px;border-radius:8px;line-height:1.1;white-space:nowrap}
+.ctl .sg button small{display:block;font-weight:500;font-size:11px;opacity:.8}
+.ctl .sg button[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#fff}
+.ctl.lock input,.ctl.lock .sg{pointer-events:none;opacity:.45}
+.grp{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;margin:2px 0 2px}
+.hint{font-size:12.5px;color:var(--mute);margin:4px 0 0;line-height:1.45;min-height:2.9em;max-height:2.9em;overflow:hidden}
+.hint .up,.hint .dn{display:inline-block;border-radius:6px;padding:0 5px;margin:1px 2px;font-weight:700;font-size:12px;white-space:nowrap}
+.hint .up{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.hint .dn{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+#radar{display:block;width:100%;height:220px}
+.mbar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:4px 0 3px}
+.mbar i{display:block;height:100%}
+.mleg{display:flex;flex-wrap:wrap;gap:1px 10px;font-size:12px;color:var(--mute)}
+.mleg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-inline-end:4px;background:var(--c);vertical-align:-1px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:6px}
+.kv div{background:var(--bg);border-radius:8px;padding:2px 7px}
+.kv .k{font-size:11px;color:var(--mute);line-height:1.2}.kv .v{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:17px;font-weight:700;line-height:1.15}
+.kv .v small{font-size:11.5px;color:var(--mute);font-weight:600}
+/* trade-off matrix */
+.mx{width:100%;border-collapse:separate;border-spacing:2px;font-size:13px;table-layout:fixed}
+.mx th{font-size:11.5px;font-weight:700;color:var(--mute);text-align:center;padding:2px;line-height:1.1;border:none;vertical-align:bottom}
+.mx th:first-child{width:28%;text-align:start}
+.mx td{text-align:center;border-radius:6px;padding:3px 0;font-weight:800;border:none}
+.mx td:first-child{text-align:start;font-weight:600;background:none;padding-inline-start:2px}
+.mx .p2{background:color-mix(in srgb,var(--ok) 45%,transparent)}.mx .p1{background:color-mix(in srgb,var(--ok) 20%,transparent)}
+.mx .m2{background:color-mix(in srgb,var(--bad) 42%,transparent)}.mx .m1{background:color-mix(in srgb,var(--bad) 18%,transparent)}
+.mx .z{color:var(--mute);font-weight:500}
+.mx th.in{color:var(--ink)}
+.cov{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.4em;gap:3px 8px;align-items:center;font-size:14px}
+.cov .b{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.cov .b i{display:block;height:100%;background:var(--ok)}
+.cov .v{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:17px;font-weight:700;text-align:end}
+.dots{display:inline-flex;gap:3px;vertical-align:middle}.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dots i.ok{background:var(--ok)}.dots i.bad{background:var(--bad)}
+/* tower mission editor */
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.presets button{min-height:38px;padding:4px 10px;font-size:14px}
+.presets button[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#fff}
+.ed{display:grid;grid-template-columns:auto minmax(0,1fr) 7.6em;gap:2px 8px;align-items:center;font-size:14px}
+.ed input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc);margin:0}
+.ed input[type=range]{width:100%;accent-color:var(--acc)}
+.ed .v{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:17px;font-weight:700;text-align:end;white-space:nowrap}
+.ed .off{opacity:.4}
+.ed .l{grid-column:2/3;font-weight:600;line-height:1.1;margin-top:4px}
+.sent{font-size:13px;font-weight:600}.sent.ok{color:var(--ok)}.sent.warn{color:var(--warn)}
+tr[data-pid]{cursor:pointer}tr.on td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.big{font-size:17px;font-weight:600;margin:4px 0}
+/* tower */
+.tgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.phases{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.phases button{flex:1 1 120px}
+.phases button[aria-current=step]{outline:3px solid var(--acc);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:start;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12.5px;color:var(--mute);font-weight:600}
+td.n{white-space:nowrap;font-family:"Barlow Condensed",Barlow,sans-serif;font-size:19px;font-weight:700}
+.qlist{display:grid;gap:6px;max-height:320px;overflow:auto}
+.qlist button{text-align:start;font-weight:500;font-size:14.5px;min-height:40px;display:flex;gap:8px;align-items:center}
+.qlist button b{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:17px}
+.qlist button.cur{border-color:var(--acc);outline:2px solid var(--acc)}
+.qlist button.done::after{content:"✓ revealed";margin-inline-start:auto;font-size:12px;color:var(--ok);font-weight:700}
+.vb{display:grid;grid-template-columns:minmax(0,1fr) 3.2em;gap:2px 8px;align-items:center;margin:4px 0;font-size:14px}
+.vb .b{grid-column:1/-1;height:12px;border-radius:6px;background:var(--line);overflow:hidden}.vb .b i{display:block;height:100%;background:var(--sky)}
+.vb.ans .b i{background:var(--ok)}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;background:var(--line)}
+.tag.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.tag.bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+dialog{border:none;border-radius:18px;padding:22px;max-width:min(440px,calc(100% - 32px));background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(5,15,35,.6)}
+dialog input{width:100%;font-size:20px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);margin:12px 0}
+.linkish{background:none;border:none;color:var(--sky);text-decoration:underline;padding:8px 0;min-height:44px;font-weight:600}
+#qrOverlay{position:fixed;inset:0;z-index:50;background:rgba(5,15,35,.82);display:grid;place-items:center;padding:16px}
+.qrCard{background:#fff;color:#0f1a2e;border-radius:22px;padding:24px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;max-width:980px}
+#qrSvg{flex:0 1 min(420px,80vw);aspect-ratio:1}#qrSvg svg{width:100%;height:auto;display:block}
+.qrTxt{flex:1 1 320px}.qrTxt h2{font-size:40px;margin-bottom:8px}.qrTxt ol{font-size:19px;padding-inline-start:22px}.qrTxt .note{color:#55627a;overflow-wrap:anywhere}
+#msgBox{position:fixed;inset:0;z-index:60;background:#0d2a5c;display:grid;place-items:center;padding:20px}
+#msgBox .card{max-width:520px;font-size:17px}
+/* aircraft painter in the name dialog */
+#nameDlg::backdrop{background:rgba(5,15,35,.35)}
+@media(min-width:900px){#nameDlg{margin-inline:auto 24px}}
+.paint{margin-top:4px}
+.cols{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.cols button{width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;border:3px solid transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.cols button[aria-pressed=true]{border-color:var(--ink)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 6px}
+.seg button{min-height:40px;font-size:14.5px;padding:4px 8px}
+.seg button[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#fff}
+/* fit the student screen on one iPad screen */
+@media(min-width:700px) and (min-height:560px){
+ body.pilot{height:100dvh;overflow:hidden;display:grid;grid-template:"top top" auto "arena panel" minmax(0,1fr)/minmax(0,1fr) minmax(560px,56%)}
+ body.pilot #top{grid-area:top;position:static}
+ body.pilot #arenaWrap{grid-area:arena;height:auto;min-height:0}
+ body.pilot main{grid-area:panel;max-width:none;margin:0;padding:8px;overflow:auto;min-height:0}
+}
+@media(min-width:700px) and (min-height:560px) and (orientation:portrait){
+ body.pilot{grid-template:"top" auto "arena" minmax(240px,1fr) "panel" auto/minmax(0,1fr)}
+}
+@media(min-width:700px) and (min-height:560px) and (max-height:860px) and (orientation:landscape){
+ body.pilot .card{padding:7px 10px}body.pilot .pv{gap:6px}
+ body.pilot #task h3{font-size:17px}
+ body.pilot .rqs{margin-top:3px;font-size:13.5px}body.pilot .rqs .yv{font-size:16.5px}
+ body.pilot .ctl input{height:18px}body.pilot .ctl .sg button{min-height:31px}
+ body.pilot #radar{height:180px}
+ body.pilot .hint{min-height:2.6em}
+}
+@media(min-width:700px) and (min-height:560px) and (max-height:800px) and (orientation:landscape){
+ body.pilot main{padding:6px}body.pilot .pv{gap:5px}
+ body.pilot .rqs .nm small,body.pilot #task>.note,body.pilot .mleg{display:none}
+ body.pilot .ctl .sg button small{display:inline;margin-inline-start:4px}body.pilot .ctl .sg button{min-height:30px}
+ body.pilot .ctl input{height:16px}body.pilot .kv{margin-top:3px}body.pilot .grp{margin:0}
+ body.pilot #radar{height:148px}
+ body.pilot .kv .v{font-size:15.5px}
+ body.pilot .ctl label,body.pilot .ctl .lb{font-size:13.5px}body.pilot .ctl output{font-size:16px}
+}
+@media(max-width:1100px){header h1 small{display:none}header h1{font-size:19px}.chip{font-size:13px;padding:3px 8px}.chip b{font-size:16px}header button,header a.hb{font-size:13px;padding:3px 8px}}
+@media(max-width:699px){.pv{grid-template-columns:minmax(0,1fr);grid-template-areas:"task" "ctl" "perf"}#cap{max-width:calc(100% - 20px);top:auto;bottom:60px}#spec{display:none}}
+/* projector: the aircraft on the left, mission and designs on the right */
+#projView{display:none}
+body.proj{height:100dvh;overflow:hidden;display:grid;grid-template:"top top" auto "arena side" minmax(0,1fr)/minmax(0,1fr) minmax(380px,38%)}
+body.proj #top{grid-area:top;position:static}body.proj #banner{display:none}
+body.proj #arenaWrap{grid-area:arena;height:auto;min-height:0}
+body.proj main{grid-area:side;max-width:none;margin:0;padding:10px;overflow:auto;min-height:0;display:flex;flex-direction:column}
+body.proj #projView{display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+body.proj #pilotView,body.proj #towerView{display:none}
+.pj h2{font-size:clamp(24px,2.4vw,40px);margin:2px 0 6px}.pj p{margin:4px 0;font-size:clamp(15px,1.3vw,21px)}
+.pj .rqs{font-size:clamp(14px,1.15vw,19px);grid-template-columns:1.4em minmax(0,1fr) auto auto minmax(40px,16%)}.pj .rqs .nm small{display:none}.pj .rqs .yv{font-size:clamp(17px,1.4vw,24px)}
+.pjList{flex:1;min-height:0;display:flex;flex-direction:column}
+.plist{display:grid;gap:6px;overflow:auto;min-height:0;margin-top:6px}
+.prow{display:grid;grid-template-columns:2em auto minmax(0,1fr) auto;gap:8px;align-items:center;text-align:start;min-height:52px;font-size:clamp(16px,1.3vw,22px)}
+.prow .rk{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:1.25em;color:var(--mute)}
+.prow .nm{overflow:hidden}.prow .nm small{display:block;font-size:.62em;font-weight:500;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .sc{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:1.3em;font-weight:700;text-align:end}
+.prow .sw{width:22px;height:22px;border-radius:6px;margin:0}
+.prow.on{border-color:var(--acc);outline:3px solid var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--panel))}
+.prow.on .rk{color:var(--acc)}
+.pj .mx{font-size:clamp(13px,1vw,17px)}.pj .mx th{font-size:clamp(11px,.85vw,15px)}
+.pj .cov{font-size:clamp(14px,1.1vw,19px)}
+body.proj #cams button:not(#flyBtn):not(#qrBtn2):not(#presentBtn){display:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="top">
+<header>
+ <h1>Design Trade-offs<small>Principles of Flight · Day 4</small></h1>
+ <span class="chip hidden" id="roomChip">Room <b id="roomTxt"></b></span>
+ <span class="chip" id="phaseChip">Loading…</span>
+ <span id="units" role="group" aria-label="Units"><button type="button" data-u="kt" aria-pressed="true">kt · ft</button><button type="button" data-u="si" aria-pressed="false">m/s · km</button></span>
+ <button id="who" type="button">Designer: —</button>
+ <button id="fsBtn" type="button" class="hidden" aria-pressed="false">⛶ <span>Full screen</span></button>
+ <span id="viewTabs" class="hidden" role="group" aria-label="View"><button type="button" id="tabTower" aria-pressed="true">Control tower</button><button type="button" id="tabProj" aria-pressed="false">Projector</button><button type="button" id="tabPilot" aria-pressed="false">As student</button></span>
+ <a class="hb hidden" id="courseBtn" href="./">Course</a>
+</header>
+<div id="banner"><span id="bannerTxt">Connecting to the class…</span></div>
+</div>
+<div id="arenaWrap">
+ <canvas id="scene" aria-label="3D view of the aircraft on the airfield"></canvas>
+ <div id="noGL">The 3D view did not load on this device. The numbers still work.</div>
+ <div id="badge" class="ov" aria-live="polite"><b id="bdN">–</b><span id="bdT">requirements met</span></div>
+ <div id="cap" class="ov hidden"></div>
+ <div id="cams" role="group" aria-label="View">
+  <button type="button" id="flyBtn" aria-pressed="false">▶ Fly the mission</button>
+  <button type="button" data-cam="walk" aria-pressed="true">Walk around</button>
+  <button type="button" data-cam="front">Front</button>
+  <button type="button" data-cam="top">Top</button>
+  <button type="button" id="presentBtn" class="hidden" aria-pressed="false">Projector</button>
+  <button type="button" id="qrBtn2" class="hidden">QR</button>
+ </div>
+ <div id="flyTag" class="hidden"></div>
+</div>
+<main>
+<section id="pilotView">
+ <div class="pv">
+  <div class="card" id="task"></div>
+  <div class="card" id="ctl"><div id="ctls"></div><p class="hint" id="hint"></p></div>
+  <div class="card" id="perf">
+   <div class="tline" style="justify-content:space-between"><b>Your aircraft against the mission</b><span class="note"><span style="color:var(--acc)">■</span> yours <span style="color:var(--mute)">┅</span> target</span></div>
+   <canvas id="radar" aria-label="Radar chart: each axis is one requirement; further out is better"></canvas>
+   <div id="mass"></div>
+  </div>
+ </div>
+</section>
+<section id="projView" aria-live="polite"></section>
+<section id="towerView" class="hidden">
+ <div class="tgrid">
+  <div class="card">
+   <h2>Lesson flow</h2>
+   <div class="phases" id="phaseBtns">
+    <button type="button" data-ph="design">1 · Design</button>
+    <button type="button" data-ph="debrief">2 · Debrief: the trade-offs</button>
+   </div>
+   <div class="row"><button type="button" class="sky" id="qrBtn">QR code for students</button><button type="button" id="newRound">New round (clears everything)</button></div>
+   <p class="note" id="towerNote"></p>
+  </div>
+  <div class="card">
+   <h2>Mission</h2>
+   <p class="note" style="margin:4px 0 0">Start from a mission, then change any requirement. Tick the ones that count.</p>
+   <div class="presets" id="presets"></div>
+   <div class="ed" id="editor"></div>
+   <div class="row" style="margin-top:10px"><button type="button" class="pri" id="mGo">Send mission to the class</button><span class="sent" id="mSent"></span></div>
+  </div>
+  <div class="card">
+   <h2>Submitted designs</h2>
+   <div id="board"></div>
+  </div>
+  <div class="card">
+   <h2>Which requirements did the class meet?</h2>
+   <div id="cover"></div>
+  </div>
+  <div class="card" id="mxCard">
+   <h2>The trade-offs</h2>
+   <p class="note" style="margin:4px 0 6px">What one change does to each requirement, worked out with the same model the students use. Green helps, red hurts.</p>
+   <div id="mxT"></div>
+  </div>
+ </div>
+</section>
+</main>
+
+<dialog id="nameDlg"><form method="dialog" id="nameForm">
+ <h2>What’s your name, designer?</h2>
+ <p class="note" style="margin:6px 0 0">It appears with your design on the class board.</p>
+ <input id="nameIn" maxlength="20" autocomplete="off" placeholder="e.g. Maria K.">
+ <div class="paint">
+  <div class="grp">Paint and style your aircraft <span style="text-transform:none;font-weight:500">(looks only)</span></div>
+  <div class="cols" id="lkCol" role="group" aria-label="Colour"></div>
+  <div class="seg" id="lkW" role="group" aria-label="Wing"><button type="button" data-v="low">Low wing</button><button type="button" data-v="high">High wing</button></div>
+  <div class="seg" id="lkT" role="group" aria-label="Tail"><button type="button" data-v="std">Standard tail</button><button type="button" data-v="T">T-tail</button></div>
+  <div class="seg" id="lkG" role="group" aria-label="Landing gear"><button type="button" data-v="tri">Nose wheel</button><button type="button" data-v="tail">Tail wheel</button></div>
+ </div>
+ <button type="submit" class="pri" style="width:100%">Start designing</button>
+ <button type="button" class="linkish" id="iAmHost">I’m the instructor</button>
+</form></dialog>
+<dialog id="pinDlg"><form method="dialog" id="pinForm">
+ <h2>Instructor sign-in</h2>
+ <p class="note" style="margin:6px 0 0">Enter the PIN you chose when you created this room.</p>
+ <input id="pinIn" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN">
+ <p class="note" id="pinMsg" role="status"></p>
+ <div class="row"><button type="button" id="pinCancel">Cancel</button><button type="submit" class="sky">Open control tower</button></div>
+</form></dialog>
+<div id="qrOverlay" class="hidden" role="dialog" aria-label="QR code to join">
+ <div class="qrCard"><div id="qrSvg"></div>
+  <div class="qrTxt"><h2>Scan to join the class</h2>
+   <ol><li>Open the iPad camera and scan the code.</li><li>Type your name.</li><li>The page opens today’s game. No account needed.</li></ol>
+   <p style="font-size:22px;margin:8px 0">Room code <b id="qrCode" style="font-size:34px;letter-spacing:1px"></b></p>
+   <p class="note" id="qrUrl"></p>
+   <button type="button" class="pri" id="qrClose">Close</button></div></div>
+</div>
+<div id="msgBox" class="hidden"><div class="card" id="msgTxt"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<!--FB-->
+<script>
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('design.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('design.'+k,JSON.stringify(v))}catch(e){}}};
+const fmt=(v,d=0)=>(+v).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* =========================================================
+   PERFORMANCE MODEL (simplified, one consistent light-aircraft model)
+   ========================================================= */
+const PERF=(()=>{
+ const G=9.81,KT=.514444,FT=.3048,NM=1852,HP=745.7,E=.8;
+ const rho=ft=>{const h=ft*FT,T=288.15-.0065*h;return 1.225*Math.pow(T/288.15,4.2559);};
+ const R0=rho(0),RC=rho(5000);
+ const FOIL={thin:{n:'Thin',clmax:1.25,ff:1.08,fuel:8,mass:1.15,t:9},std:{n:'Medium',clmax:1.45,ff:1.28,fuel:12,mass:1,t:13},thick:{n:'Thick',clmax:1.6,ff:1.62,fuel:16,mass:.92,t:18}};
+ const FLAP={none:{n:'None',dl:0,dt:0,m:0,f:0},plain:{n:'Plain',dl:.45,dt:.2,m:6,f:0},slotted:{n:'Slotted',dl:.9,dt:.4,m:16,f:.015}};
+ const GEAR={fixed:{n:'Fixed',m:35,f:.11},retract:{n:'Retractable',m:62,f:.012}};
+ const maxFuel=d=>Math.round(d.S*FOIL[d.foil].fuel/5)*5;
+ function calc(d,payload){
+  const fo=FOIL[d.foil],fl=FLAP[d.flap],ge=GEAR[d.gear];
+  const fuel=Math.min(d.fuel,maxFuel(d));
+  const b=Math.sqrt(d.AR*d.S),c=d.S/b;
+  const mWing=d.S*(4.2+.55*d.AR)*fo.mass,mEng=45+.75*d.P,mFuel=.72*fuel,mBase=400;
+  const m=mBase+mWing+mEng+ge.m+fl.m+mFuel+payload,W=m*G,S=d.S,Pw=d.P*HP;
+  const fWing=2.05*S*.0042*fo.ff,fFus=.13+.0004*d.P;
+  const f=fFus+fWing+ge.f+fl.f,CD0=f/S,k=1/(Math.PI*d.AR*E);
+  const eta=V=>.82*(1-Math.exp(-V/22));
+  const T=V=>Math.min(eta(Math.max(V,1))*Pw/Math.max(V,1),17*d.P);
+  const D=(V,r,n=1)=>{const q=.5*r*V*V;return q*S*CD0+k*(n*W)**2/(q*S);};
+  const vs=(cl,r=R0)=>Math.sqrt(2*W/(r*S*cl));
+  const clC=fo.clmax,clT=clC+fl.dt,clL=clC+fl.dl;
+  const Vs1=vs(clC),VsTO=vs(clT),Vs0=vs(clL);
+  /* take-off: lift-off at 1.1 Vs (take-off flap) */
+  const Vlof=1.1*VsTO,Va=.7*Vlof,qa=.5*R0*Va*Va,La=qa*S*.5;
+  const acc=(T(Va)-(qa*S*(CD0+k*.25))-.04*(W-La))/m,TOD=acc>0?Vlof*Vlof/(2*acc):Infinity;
+  /* landing: touch down at 1.15 Vs0, brake at 0.25 g */
+  const Vtd=1.15*Vs0,LDR=Vtd*Vtd/(2*.25*G);
+  /* cruise: 75 % power at 5 000 ft, the fast solution */
+  const Pc=.75*Pw;let Vc=0;
+  {let lo=vs(clC,RC)*1.2,hi=160;const g=V=>eta(V)*Pc-D(V,RC)*V;if(g(lo)>0){for(let i=0;i<50;i++){const mid=(lo+hi)/2;g(mid)>0?lo=mid:hi=mid;}Vc=lo;}}
+  /* best rate of climb at sea level, full power */
+  let roc=-1e9,Vy=0;for(let V=Vs1*1.15;V<90;V+=.5){const r=(T(V)-D(V,R0))*V/W;if(r>roc){roc=r;Vy=V;}}
+  /* sustained turn rate at sea level, full power; a long wing is harder to make strong: limit load factor falls with span */
+  const nLim=Math.max(2.5,Math.min(6,3.8*Math.sqrt(7.5/d.AR)));
+  let turn=0,Vt=0,nT=1;for(let V=Vs1*1.1;V<100;V+=.5){const q=.5*R0*V*V,ex=T(V)-q*S*CD0;if(ex<=0)continue;
+   const n=Math.min(Math.sqrt(ex*q*S*Math.PI*d.AR*E)/W,clC*q*S/W,nLim);if(n<=1)continue;const om=G*Math.sqrt(n*n-1)/V;if(om>turn){turn=om;Vt=V;nT=n;}}
+  /* roll rate at 100 kt: wing-tip helix angle pb/2V = 0.09 */
+  const roll=.09*2*100*KT/b;
+  /* range at 75 % power: 90 % of the fuel, 0.21 kg per hp per hour */
+  const flow=.75*d.P*.21,hrs=Vc>0?.9*mFuel/flow:0,range=hrs*Vc*3600;
+  return {b,c,m,W,S,mWing,mEng,mFuel,mGear:ge.m,mFlap:fl.m,mBase,payload,fuel,maxFuel:maxFuel(d),CD0,k,clC,clT,clL,Vs1,VsTO,Vs0,
+   WS:m/S,PW:d.P/m,
+   to:Vlof/KT,tod:TOD,cruise:Vc/KT,climb:roc/FT*60,ldg:LDR,turn:turn*180/Math.PI,roll:roll*180/Math.PI,range:range/NM,Vy:Vy/KT,Vt:Vt/KT,nT,hrs};
+ }
+ /* requirements: k = result key, dir +1 means "at least", -1 "at most" */
+ const REQ=[
+  {k:'to',n:'Take-off speed',s:'Lift-off speed',dir:-1,min:35,max:80,step:1,u:'kt'},
+  {k:'cruise',n:'Cruise speed',s:'75 % power, 5 000 ft',dir:1,min:90,max:220,step:5,u:'kt'},
+  {k:'climb',n:'Climb rate',s:'sea level, full power',dir:1,min:300,max:2500,step:50,u:'fpm'},
+  {k:'ldg',n:'Landing field',s:'landing roll',dir:-1,min:60,max:500,step:10,u:'m'},
+  {k:'turn',n:'Manoeuvrability',s:'sustained turn rate',dir:1,min:8,max:45,step:1,u:'dps'},
+  {k:'roll',n:'Roll rate',s:'at 100 kt',dir:1,min:20,max:120,step:5,u:'dps'},
+  {k:'range',n:'Range',s:'75 % power',dir:1,min:150,max:1500,step:25,u:'nm'}];
+ return {G,KT,FT,NM,FOIL,FLAP,GEAR,REQ,calc,maxFuel};
+})();
+
+function naca(camber,thick,N=36){
+ const m=camber/100,p=.4,t=thick/100,up=[],lo=[];
+ for(let i=0;i<=N;i++){const b=i/N*Math.PI,x=(1-Math.cos(b))/2;
+  const yt=5*t*(.2969*Math.sqrt(x)-.126*x-.3516*x*x+.2843*x**3-.1036*x**4);
+  let yc=0,dy=0;if(m>0){if(x<p){yc=m/(p*p)*(2*p*x-x*x);dy=2*m/(p*p)*(p-x);}else{yc=m/((1-p)**2)*((1-2*p)+2*p*x-x*x);dy=2*m/((1-p)**2)*(p-x);}}
+  const th=Math.atan(dy);up.push([x-yt*Math.sin(th),yc+yt*Math.cos(th),x]);lo.push([x+yt*Math.sin(th),yc-yt*Math.cos(th),x]);}
+ return {up,lo};
+}
+
+
+/* =========================================================
+   MISSIONS
+   ========================================================= */
+const PRESETS=[
+ {id:'trainer',n:'Flying-school trainer',d:'Docile and easy to land for student pilots, with enough range for cross-country lessons.',pl:180,req:{to:55,cruise:110,climb:700,ldg:200,range:400}},
+ {id:'bush',n:'Bush plane',d:'Short, rough mountain strips with a heavy load.',pl:300,req:{to:45,ldg:110,climb:900,range:300}},
+ {id:'tourer',n:'Fast tourer',d:'Four people across the country, quickly, to normal airports.',pl:300,req:{cruise:140,range:550,climb:800,ldg:300}},
+ {id:'aero',n:'Aerobatic',d:'One pilot: quick rolls, tight turns and a strong climb.',pl:90,req:{roll:60,turn:30,climb:1800,to:70}},
+ {id:'all',n:'Do-it-all',d:'The customer wants everything: tiny fields, fast cruise, great climb, agile and long range.',pl:250,req:{to:45,cruise:170,climb:1500,ldg:120,turn:30,roll:80,range:800}}];
+const PRE=Object.fromEntries(PRESETS.map(p=>[p.id,p]));
+const REQ=PERF.REQ,RQ=Object.fromEntries(REQ.map(q=>[q.k,q]));
+const normMission=m=>{const b=PRE[m&&m.id]||PRE.all;m=m||b;const req={};for(const q of REQ){const v=m.req&&m.req[q.k];if(v!=null&&isFinite(v))req[q.k]=clamp(+v,q.min,q.max);}
+ return {id:m.id||b.id,n:String(m.n||b.n).slice(0,60),d:String(m.d||b.d||'').slice(0,200),pl:clamp(+m.pl||b.pl,60,400),req};};
+
+/* =========================================================
+   STATE
+   ========================================================= */
+const DEF={S:16,AR:7.5,foil:'std',flap:'plain',P:180,fuel:150,gear:'fixed'};
+const CTL=[
+ {k:'S',l:'Wing area',t:'r',min:8,max:30,step:.5,h:'A bigger wing lowers the stall speed: slower take-off, shorter landing, tighter turns. But it adds drag and weight: slower cruise.'},
+ {k:'AR',l:'Aspect ratio',t:'r',min:5,max:14,step:.5,h:'A long, slender wing has less induced drag: better climb and range. But the long span rolls slowly, weighs more and is weaker in tight turns.'},
+ {k:'foil',l:'Aerofoil',t:'s',opts:[['thin','Thin','9 %'],['std','Medium','13 %'],['thick','Thick','18 %']],h:'Thick: higher C<sub>L max</sub>, room for fuel and a lighter structure. Thin: less drag, faster cruise.'},
+ {k:'flap',l:'Flaps',lx:' <span class="note" style="font-weight:500">extra C<sub>L max</sub> for landing</span>',t:'s',opts:[['none','None',''],['plain','Plain','+0.45'],['slotted','Slotted','+0.9']],h:'Flaps raise C<sub>L max</sub> for take-off and landing. They add weight (and slotted ones some drag) and do nothing in cruise.'},
+ {k:'P',l:'Engine power',t:'r',min:80,max:350,step:10,h:'More power: faster cruise and better climb. A bigger engine is heavier and burns more fuel per hour.'},
+ {k:'fuel',l:'Fuel',t:'r',min:20,max:480,step:5,h:'More fuel: more range. But fuel is weight, so everything else gets a little worse. The tanks are inside the wing.'},
+ {k:'gear',l:'Landing gear',t:'s',opts:[['fixed','Fixed',''],['retract','Retractable','']],h:'Retractable gear removes a lot of parasite drag: faster cruise and more range. It is heavier.'}];
+const DEFS={phase:'design',round:1,mission:PRE.all,show:null};
+const COLS=[['Orange','#ff5a1f'],['Blue','#1f6fe0'],['Red','#d62828'],['Green','#178a4a'],['Purple','#7c3aed'],['Yellow','#f2b705'],['Teal','#0891b2'],['Pink','#db2777'],['Black','#26303f']];
+const DEFLOOK={c:0,w:'low',t:'std',g:'tri'};
+function normLook(l){l=l||{};return {c:Number.isInteger(l.c)&&l.c>=0&&l.c<COLS.length?l.c:0,w:l.w==='high'?'high':'low',t:l.t==='T'?'T':'std',g:l.g==='tail'?'tail':'tri'};}
+function normDesign(d){d=d||{};const o={};for(const c of CTL){const v=d[c.k];if(c.t==='r')o[c.k]=isFinite(v)?clamp(+v,c.min,c.max):DEF[c.k];else o[c.k]=c.opts.some(x=>x[0]===v)?v:DEF[c.k];}
+ o.fuel=Math.min(o.fuel,PERF.maxFuel(o));return o;}
+const ST={look:normLook(LS.get('look',null)),db:null,me:null,owner:false,solo:true,session:{...DEFS},pilots:new Map(),mine:null,view:'pilot',callsign:LS.get('callsign',''),
+ sessionLoaded:false,pilotsLoaded:false,units:LS.get('units','kt'),soloMission:LS.get('soloMission','all'),draft:null,draftDirty:false};
+let D=normDesign(LS.get('d',DEF));
+
+/* units */
+const U=()=>ST.units;
+function uq(u,v,html=true){const sm=t=>html?` <small>${t}</small>`:' '+t;
+ if(!isFinite(v))return '–';
+ switch(u){
+  case 'kt':return U()==='kt'?fmt(v)+sm('kt'):fmt(v*PERF.KT,1)+sm('m/s');
+  case 'fpm':return U()==='kt'?fmt(Math.round(v/10)*10)+sm('ft/min'):fmt(v*PERF.FT/60,1)+sm('m/s');
+  case 'nm':return U()==='kt'?fmt(Math.round(v/5)*5)+sm('nm'):fmt(Math.round(v*1.852/5)*5)+sm('km');
+  case 'm':return fmt(Math.round(v/5)*5)+sm('m');
+  case 'dps':return fmt(v)+sm('°/s');
+  case 'hp':return U()==='kt'?fmt(v)+sm('hp'):fmt(v*.7457)+sm('kW');
+  case 'L':return fmt(v)+sm('L');
+  case 'm2':return fmt(v,1)+sm('m²');
+  case 'kg':return fmt(v)+sm('kg');}
+ return fmt(v);}
+const rqVal=(k,v,h=true)=>uq(RQ[k].u,v,h);
+const ctlVal=(c,v,d=D)=>c.k==='S'?uq('m2',v):c.k==='AR'?fmt(v,1)+` <small>span ${fmt(Math.sqrt(v*d.S),1)} m</small>`:c.k==='P'?uq('hp',v):c.k==='fuel'?uq('L',v)+` <small>max ${fmt(PERF.maxFuel(d))} L</small>`:'';
+
+/* the mission and the design shown on this screen */
+const hostView=()=>ST.owner&&!ST.solo&&ST.view!=='pilot';
+function mission(){return ST.solo?normMission(PRE[ST.soloMission]||PRE.all):normMission(ST.session.mission);}
+const meets=(k,v,t)=>RQ[k].dir>0?v>=t:v<=t;
+function evaluate(d,m){const r=PERF.calc(d,m.pl),ks=Object.keys(m.req),met=ks.filter(k=>meets(k,r[k],m.req[k]));
+ const score=ks.reduce((a,k)=>{const v=r[k],t=m.req[k];const x=RQ[k].dir>0?v/t:(v>0?t/v:0);return a+clamp(isFinite(x)?x:0,0,1.2);},0);
+ return {r,ks,met,n:met.length,N:ks.length,score};}
+function submitted(p,m){const s=p&&p.sub;return s&&s.round===ST.session.round&&s.mkey===missionKey(m)?s:null;}
+const missionKey=m=>m.id+':'+m.pl+':'+Object.entries(m.req).map(e=>e.join('=')).join(',');
+function board(){const m=mission(),r=ST.session.round;
+ return [...ST.pilots].map(([id,p])=>({id,p,s:submitted(p,m)})).filter(x=>x.p.round===r&&x.s).map(x=>({...x,e:evaluate(normDesign(x.s.d),m)}))
+  .sort((a,b)=>b.e.n-a.e.n||b.e.score-a.e.score||a.s.at-b.s.at);}
+function shownEntry(){const b=board();return b.find(x=>x.id===ST.session.show)||null;}
+function shownDesign(){if(hostView()){const sh=shownEntry();return sh?{d:normDesign(sh.s.d),look:normLook(sh.p.look),name:sh.p.callsign}:{d:{...DEF},look:DEFLOOK,name:''};}
+ return {d:D,look:ST.look,name:ST.callsign};}
+
+/* =========================================================
+   CONTROLS
+   ========================================================= */
+$('#ctls').innerHTML=`<div class="grp">Wing</div>`+CTL.filter(c=>['S','AR','foil','flap'].includes(c.k)).map(ctlHTML).join('')+`<div class="grp">Engine, fuel and gear</div>`+CTL.filter(c=>['P','fuel','gear'].includes(c.k)).map(ctlHTML).join('');
+function ctlHTML(c){if(c.t==='r')return `<div class="ctl" id="w_${c.k}"><label for="c_${c.k}">${c.l}</label><output id="o_${c.k}"></output><input type="range" id="c_${c.k}" min="${c.min}" max="${c.max}" step="${c.step}"></div>`;
+ return `<div class="ctl" id="w_${c.k}"><span class="lb">${c.l}${c.lx||''}</span><span></span><div class="sg ${c.opts.length===2?'two':''}" role="group" aria-label="${c.l}">${c.opts.map(o=>`<button type="button" data-k="${c.k}" data-v="${o[0]}">${o[1]}${o[2]?`<small>${o[2]}</small>`:''}</button>`).join('')}</div></div>`;}
+const HINT0='Change one thing at a time: the list shows what got better <span class="up">▲</span> and what got worse <span class="dn">▼</span>.';
+$('#hint').innerHTML=HINT0;
+let before=null;
+function setD(k,v){if(hostView())return;if(!before)before={...D};D[k]=v;D=normDesign(D);LS.set('d',D);syncCtl();showDelta(CTL.find(c=>c.k===k));}
+for(const c of CTL.filter(c=>c.t==='r')){const el=$('#c_'+c.k);
+ el.addEventListener('pointerdown',()=>{before={...D};});
+ el.addEventListener('input',()=>{if(!before)before={...D};setD(c.k,+el.value);});
+ el.addEventListener('change',()=>{before=null;});}
+$('#ctls').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;before={...D};setD(b.dataset.k,b.dataset.v);before=null;});
+function showDelta(c){
+ const m=mission(),b=before||D;if(!c)return;const r0=PERF.calc(b,m.pl),r1=PERF.calc(D,m.pl);
+ const ks=Object.keys(m.req).length?Object.keys(m.req):REQ.map(q=>q.k),out=[];
+ for(const k of REQ.map(q=>q.k)){if(!ks.includes(k))continue;const q=RQ[k],a=r0[k],z=r1[k];if(!isFinite(a)||!isFinite(z))continue;
+  const g=q.dir*(z-a)/Math.max(Math.abs(a),1e-6);if(Math.abs(g)<.004)continue;
+  out.push(`<span class="${g>0?'up':'dn'}">${g>0?'▲':'▼'} ${q.n}</span>`);}
+ $('#hint').innerHTML=`<b>${c.l}:</b> `+(out.length?out.join(''):'no visible change to the mission.');$('#hint').title=c.h.replace(/<[^>]+>/g,'');}
+function syncCtl(){
+ const {d}=shownDesign(),lk=hostView();
+ for(const c of CTL){const w=$('#w_'+c.k);w.classList.toggle('lock',lk);
+  if(c.t==='r'){const el=$('#c_'+c.k);if(c.k==='fuel')el.max=PERF.maxFuel(d);if(document.activeElement!==el||lk)el.value=d[c.k];el.disabled=lk;$('#o_'+c.k).innerHTML=ctlVal(c,d[c.k],d);}
+  else $$(`#w_${c.k} [data-v]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===d[c.k]));}
+ if(R3)R3.design(d);
+ renderPerf();
+}
+
+/* =========================================================
+   MISSION CARD, RADAR AND NUMBERS
+   ========================================================= */
+function rqRows(e,m,ext){
+ const rows=REQ.filter(q=>m.req[q.k]!=null).map(q=>{const v=e.r[q.k],t=m.req[q.k],ok=meets(q.k,v,t);
+  const g=x=>clamp(q.dir>0?(x-q.min)/(q.max-q.min):(q.max-x)/(q.max-q.min),0,1);
+  return `<span class="ic ${ok?'ok':'bad'}">${ok?'✓':'✗'}</span><span class="nm">${q.n}<small>${q.s}</small></span><span class="tg">${q.dir>0?'≥':'≤'} ${rqVal(q.k,t,false)}</span><span class="yv ${ok?'ok':'bad'}">${rqVal(q.k,v)}</span><span class="mb"><i style="width:${g(isFinite(v)?v:q.dir>0?q.min:q.max)*100}%;background:${ok?'var(--ok)':'var(--bad)'}"></i><s style="left:calc(${g(t)*100}% - 1px)"></s></span>`;}).join('');
+ return `<div class="rqs"><span></span><span class="h">Requirement</span><span class="h" style="text-align:end">Target</span><span class="h" style="text-align:end">${ext||'Yours'}</span><span class="h">Better →</span>${rows}</div>`;}
+function renderPerf(){
+ const m=mission(),{d}=shownDesign(),e=evaluate(d,m),r=e.r;
+ const bd=$('#badge');$('#bdN').textContent=e.N?`${e.n}/${e.N}`:'–';$('#bdT').innerHTML=e.N?'requirements<br>met':'no mission';
+ bd.className='ov '+(e.N&&e.n===e.N?'all':e.N&&e.n===0?'none':'')+(hostView()&&!shownEntry()?' hidden':'');
+ drawRadar(e,m);
+ const parts=[['Airframe',r.mBase,'#94a3b8'],['Wing',r.mWing,'#1f6fe0'],['Engine',r.mEng,'#ff5a1f'],['Gear & flaps',r.mGear+r.mFlap,'#7c3aed'],['Fuel',r.mFuel,'#f2b705'],['Payload',r.payload,'#178a4a']];
+ $('#mass').innerHTML=`<div class="tline" style="justify-content:space-between;margin-top:2px"><b style="font-size:14px">Mass ${fmt(r.m)} kg</b><span class="note">wing loading ${U()==='kt'?fmt(r.WS)+' kg/m²':fmt(r.WS*PERF.G)+' N/m²'}</span></div>
+  <div class="mbar">${parts.map(p=>`<i style="width:${p[1]/r.m*100}%;background:${p[2]}" title="${p[0]}"></i>`).join('')}</div>
+  <div class="mleg">${parts.map(p=>`<span style="--c:${p[2]}">${p[0]} ${fmt(p[1])}</span>`).join('')}</div>
+  <div class="kv"><div><div class="k">Span</div><div class="v">${fmt(r.b,1)} <small>m</small></div></div><div><div class="k">Stall (clean)</div><div class="v">${uq('kt',r.Vs1/PERF.KT)}</div></div><div><div class="k">Take-off run</div><div class="v">${isFinite(r.tod)?uq('m',r.tod):'no take-off'}</div></div></div>`;
+ renderTask();
+}
+let radarHit=null;
+function cssv(v){const p=cssv.p||(cssv.p=Object.assign(document.body.appendChild(document.createElement('i')),{hidden:true}));p.style.color=`var(${v})`;return getComputedStyle(p).color;}
+function drawRadar(e,m){
+ const cv=$('#radar'),dpr=Math.min(devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+ cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+ const n=REQ.length,cx=W/2,cy=H/2+4,R=Math.min(W*.3,H/2-22),ang=i=>-Math.PI/2+i*2*Math.PI/n;
+ const g=(q,x)=>clamp(q.dir>0?(x-q.min)/(q.max-q.min):(q.max-x)/(q.max-q.min),0,1.04);
+ const P=(i,f)=>[cx+Math.cos(ang(i))*R*f,cy+Math.sin(ang(i))*R*f];
+ c.strokeStyle=cssv('--line');c.lineWidth=1;
+ for(const f of [.25,.5,.75,1]){c.beginPath();for(let i=0;i<=n;i++){const p=P(i%n,f);i?c.lineTo(...p):c.moveTo(...p);}c.stroke();}
+ for(let i=0;i<n;i++){c.beginPath();c.moveTo(cx,cy);c.lineTo(...P(i,1));c.stroke();}
+ /* yours */
+ const col=cssv('--acc');c.beginPath();REQ.forEach((q,i)=>{const v=e.r[q.k];const p=P(i,g(q,isFinite(v)?v:q.dir>0?q.min:q.max));i?c.lineTo(...p):c.moveTo(...p);});c.closePath();
+ c.fillStyle=col.replace('rgb(','rgba(').replace(')',',.22)');c.fill();c.strokeStyle=col;c.lineWidth=2.2;c.stroke();
+ /* targets: dashed line through the required axes, a tick on each */
+ const ink=cssv('--ink'),ok=cssv('--ok'),bad=cssv('--bad'),mute=cssv('--mute');
+ const tg=REQ.map((q,i)=>m.req[q.k]!=null?[i,g(q,m.req[q.k])]:null).filter(Boolean);
+ if(tg.length>1){c.setLineDash([4,4]);c.strokeStyle=ink;c.lineWidth=1.3;c.beginPath();tg.forEach(([i,f],k)=>{const p=P(i,f);k?c.lineTo(...p):c.moveTo(...p);});if(tg.length>2)c.closePath();c.stroke();c.setLineDash([]);}
+ for(const [i,f] of tg){const q=REQ[i],okk=meets(q.k,e.r[q.k],m.req[q.k]);const p=P(i,f);c.fillStyle=okk?ok:bad;c.beginPath();c.arc(p[0],p[1],4.2,0,7);c.fill();}
+ /* labels */
+ c.font='600 11.5px Barlow, sans-serif';c.textBaseline='middle';
+ const short={to:'Take-off',cruise:'Cruise',climb:'Climb',ldg:'Landing',turn:'Turn',roll:'Roll',range:'Range'};
+ REQ.forEach((q,i)=>{const a=ang(i),p=P(i,1.13),inM=m.req[q.k]!=null,okk=inM&&meets(q.k,e.r[q.k],m.req[q.k]);
+  c.textAlign=Math.abs(Math.cos(a))<.25?'center':Math.cos(a)>0?'left':'right';c.fillStyle=inM?(okk?ok:bad):mute;
+  c.fillText((inM?(okk?'✓ ':'✗ '):'')+short[q.k],p[0],p[1]);});
+}
+new ResizeObserver(()=>renderPerf()).observe($('#radar'));
+
+/* trade-off matrix, worked out with the model itself */
+const MXROWS=[['Bigger wing area',d=>({...d,S:d.S*1.3})],['Higher aspect ratio',d=>({...d,AR:d.AR+3})],['Thicker aerofoil',d=>({...d,foil:'thick'})],['Slotted flaps',d=>({...d,flap:'slotted'})],
+ ['More power',d=>({...d,P:d.P+80})],['More fuel',d=>({...d,fuel:d.fuel+70})],['Retractable gear',d=>({...d,gear:'retract'})]];
+function matrix(){const d0={S:16,AR:7.5,foil:'std',flap:'plain',P:180,fuel:110,gear:'fixed'},r0=PERF.calc(d0,200);
+ return MXROWS.map(([n,f])=>{const r1=PERF.calc(f(d0),200);return [n,REQ.map(q=>{const a=r0[q.k],z=r1[q.k],g=q.dir*(z-a)/Math.abs(a);return g>.08?2:g>.015?1:g<-.08?-2:g<-.015?-1:0;})];});}
+const MX=matrix();
+function mxHTML(m){const short={to:'Take-off speed',cruise:'Cruise',climb:'Climb',ldg:'Landing field',turn:'Turn',roll:'Roll',range:'Range'};
+ return `<table class="mx"><thead><tr><th></th>${REQ.map(q=>`<th class="${m&&m.req[q.k]!=null?'in':''}">${short[q.k]}</th>`).join('')}</tr></thead><tbody>${MX.map(([n,v])=>`<tr><td>${n}</td>${v.map(x=>`<td class="${['m2','m1','z','p1','p2'][x+2]}">${['▼▼','▼','·','▲','▲▲'][x+2]}</td>`).join('')}</tr>`).join('')}</tbody></table>`;}
+
+function renderTask(){
+ $('.pv').classList.toggle('deb',!ST.solo&&ST.session.phase==='debrief'&&!hostView());
+ const el=$('#task'),m=mission(),{d}=shownDesign(),e=evaluate(d,m),ph=ST.solo?'design':ST.session.phase;
+ const mine=ST.mine&&ST.mine.round===ST.session.round?ST.mine:null,sub=submitted(mine,m);
+ const head=`<div class="tline" style="justify-content:space-between"><h3>${ph==='debrief'?'Debrief: ':'Mission: '}${esc(m.n)}</h3><span class="tline">${ST.solo?`<select id="soloSel" aria-label="Mission" style="min-height:36px;padding:2px 8px;font-size:14px">${PRESETS.map(p=>`<option value="${p.id}" ${p.id===m.id?'selected':''}>${esc(p.n)}</option>`).join('')}</select>`:''}<span class="fix">Payload ${fmt(m.pl)} kg</span>${!ST.solo&&ph==='design'?'<button type="button" class="pri" id="submit" style="min-height:36px;padding:4px 12px">Submit design</button>':''}</span></div>`;
+ if(ph==='debrief'&&!hostView()){const b=board(),best=b.length?b[0].e.n:0,all=b.filter(x=>x.e.n===x.e.N).length;
+  el.innerHTML=head+`<div style="font-size:14.5px;margin:2px 0 6px">${sub?`Your submitted design met <b>${evaluate(normDesign(sub.d),m).n} of ${e.N}</b>. `:''}${b.length?`Best in the class: <b>${best} of ${e.N}</b>${all?'':'. Nobody met them all'}. `:''}Every change helps some requirements and hurts others:</div>${mxHTML(m)}`;return;}
+ el.innerHTML=head+`<div class="note" style="margin-top:1px">${esc(m.d)}</div>`+(e.N?rqRows(e,m):'<p class="note">No requirements set.</p>')+
+  (ST.solo||hostView()?'':`<div class="res ${sub?'ok':''}">${sub?`✓ Submitted: ${evaluate(normDesign(sub.d),m).n} of ${e.N} met. You can keep improving and submit again.`:'Meet as many requirements as you can, then submit. You can submit again.'}</div>`);
+ const sb=$('#submit');if(sb)sb.onclick=submitDesign;
+ const ss=$('#soloSel');if(ss)ss.onchange=()=>{ST.soloMission=ss.value;LS.set('soloMission',ss.value);syncCtl();R3&&R3.field(mission());};
+}
+function submitDesign(){const m=mission();saveMine({sub:{d:{...D},round:ST.session.round,mkey:missionKey(m),at:Date.now()}});renderTask();if(R3)R3.fly(D,mission(),false);}
+
+/* =========================================================
+   3D: the aircraft on an airfield, and the mission flight
+   ========================================================= */
+let R3=null;
+function labelSprite(txt,col='#0d2a5c',bg='rgba(255,255,255,.92)',h=1.6,fixed=false){const H=128,F='700 64px Barlow, sans-serif',m=document.createElement('canvas').getContext('2d');m.font=F;
+ const tw=Math.ceil(m.measureText(txt).width)+48,W=Math.max(H*2,tw+8),cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.font=F;
+ c.fillStyle=bg;c.beginPath();const x=(W-tw)/2;c.roundRect?c.roundRect(x,14,tw,100,24):c.rect(x,14,tw,100);c.fill();c.fillStyle=col;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,W/2,66);
+ const tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true,sizeAttenuation:!fixed}));sp.scale.set(h*W/H,h,1);sp.renderOrder=10;return sp;}
+function initR3(){
+ if(!window.THREE)return null;
+ let renderer;try{renderer=new THREE.WebGLRenderer({canvas:$('#scene'),antialias:true,powerPreference:'high-performance'});}catch(e){return null;}
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputEncoding=THREE.sRGBEncoding;
+ const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xc4dcf2,900,5200);
+ const camera=new THREE.PerspectiveCamera(40,1,.3,20000);
+ const ctrl=new THREE.OrbitControls(camera,renderer.domElement);ctrl.enableDamping=true;ctrl.enablePan=false;ctrl.minDistance=6;ctrl.maxDistance=140;ctrl.maxPolarAngle=Math.PI*.495;
+ scene.add(new THREE.HemisphereLight(0xe6f1ff,0x51703a,.78));
+ const sun=new THREE.DirectionalLight(0xfff3df,.95);sun.position.set(-40,90,60);scene.add(sun);
+ /* sky */
+ const skyG=new THREE.SphereGeometry(9000,32,16),sc=[];const pa=skyG.attributes.position;
+ for(let i=0;i<pa.count;i++){const y=pa.getY(i)/9000,t=Math.max(0,y);const top=new THREE.Color(0x2f6fd0),hor=new THREE.Color(0xd4e6f7);const col=hor.clone().lerp(top,Math.pow(t,.5));sc.push(col.r,col.g,col.b);}
+ skyG.setAttribute('color',new THREE.Float32BufferAttribute(sc,3));
+ const sky=new THREE.Mesh(skyG,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));scene.add(sky);
+ /* countryside */
+ const gc=document.createElement('canvas');gc.width=gc.height=1024;const g=gc.getContext('2d');
+ const fields=['#6a9a45','#7fa955','#5d8c3e','#9bb560','#b9b56a','#8aa14f','#6f8f3a','#a7a65c','#58823a'];
+ g.fillStyle='#668f42';g.fillRect(0,0,1024,1024);let rs=7;const rnd=()=>((rs=(rs*16807)%2147483647)/2147483647);
+ for(let i=0;i<150;i++){g.fillStyle=fields[Math.floor(rnd()*fields.length)];const x=rnd()*1024,y=rnd()*1024,w=60+rnd()*200,h=40+rnd()*160;g.save();g.translate(x,y);g.rotate((rnd()-.5)*.5);g.fillRect(-w/2,-h/2,w,h);
+  if(rnd()<.4){g.strokeStyle='rgba(60,80,30,.35)';g.lineWidth=2;for(let k=-w/2;k<w/2;k+=7){g.beginPath();g.moveTo(k,-h/2);g.lineTo(k,h/2);g.stroke();}}g.restore();}
+ for(let i=0;i<220;i++){g.fillStyle=rnd()<.5?'#3d6b2a':'#4a7a30';g.beginPath();g.arc(rnd()*1024,rnd()*1024,3+rnd()*6,0,7);g.fill();}
+ const gt=new THREE.CanvasTexture(gc);gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(14,14);gt.anisotropy=renderer.capabilities.getMaxAnisotropy();gt.encoding=THREE.sRGBEncoding;
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(16000,16000),new THREE.MeshLambertMaterial({map:gt}));ground.rotation.x=-Math.PI/2;scene.add(ground);
+ /* the airfield: a grass strip around a 1 400 m runway, threshold at x = 0 */
+ const RW0=-60,RW1=1340,RWW=22;
+ const strip=new THREE.Mesh(new THREE.PlaneGeometry(RW1-RW0+120,90),new THREE.MeshLambertMaterial({color:0x7fae52}));strip.rotation.x=-Math.PI/2;strip.position.set((RW0+RW1)/2,.03,0);scene.add(strip);
+ const rc=document.createElement('canvas');rc.width=4096;rc.height=64;const r2=rc.getContext('2d');const px=x=>(x-RW0)/(RW1-RW0)*4096;
+ r2.fillStyle='#5b6068';r2.fillRect(0,0,4096,64);
+ for(let i=0;i<900;i++){r2.fillStyle=`rgba(${i%2?255:0},${i%2?255:0},${i%2?255:0},.05)`;r2.fillRect(Math.random()*4096,Math.random()*64,3,2);}
+ r2.fillStyle='#f4f4f0';for(let x=40;x<RW1-60;x+=30)r2.fillRect(px(x),30,px(x+15)-px(x),4);
+ for(const x0 of [0,RW1-RW0-80]){for(let k=0;k<8;k++){r2.fillRect(px(RW0+x0+8),4+k*7.4,px(RW0+x0+38)-px(RW0+x0+8),4);}}
+ r2.fillRect(px(0)-2,2,4,60);
+ const rt=new THREE.CanvasTexture(rc);rt.anisotropy=renderer.capabilities.getMaxAnisotropy();rt.encoding=THREE.sRGBEncoding;
+ const runway=new THREE.Mesh(new THREE.PlaneGeometry(RW1-RW0,RWW),new THREE.MeshLambertMaterial({map:rt}));runway.rotation.x=-Math.PI/2;runway.position.set((RW0+RW1)/2,.06,0);scene.add(runway);
+ for(let x=100;x<=1300;x+=100){const s=labelSprite(x+' m','#0d2a5c','rgba(255,255,255,.88)',2.2);s.position.set(x,1.6,-RWW/2-5);scene.add(s);
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.15,1.2,.15),new THREE.MeshLambertMaterial({color:0xffffff}));post.position.set(x,.6,-RWW/2-5);scene.add(post);}
+ /* hangar, windsock, trees */
+ const hang=new THREE.Group();const hm=new THREE.MeshLambertMaterial({color:0xd9dde3}),hr=new THREE.MeshLambertMaterial({color:0x8f9aa8});
+ const hb=new THREE.Mesh(new THREE.BoxGeometry(30,7,24),hm);hb.position.y=3.5;hang.add(hb);
+ const roof=new THREE.Mesh(new THREE.CylinderGeometry(12.2,12.2,30.4,24,1,false,0,Math.PI),hr);roof.rotation.set(0,0,Math.PI/2);roof.rotation.order='ZYX';roof.rotation.y=Math.PI/2;roof.scale.set(1,1,.35);roof.position.y=7;hang.add(roof);
+ const door=new THREE.Mesh(new THREE.PlaneGeometry(22,6.2),new THREE.MeshLambertMaterial({color:0x3b4556}));door.position.set(0,3.1,12.02);hang.add(door);
+ hang.position.set(-30,0,-48);scene.add(hang);
+ const sock=new THREE.Group();const pole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,6,8),new THREE.MeshLambertMaterial({color:0xdddddd}));pole.position.y=3;sock.add(pole);
+ const cone=new THREE.Mesh(new THREE.CylinderGeometry(.55,.25,2.6,12,1,true),new THREE.MeshLambertMaterial({color:0xff6a1a,side:THREE.DoubleSide}));cone.rotation.z=Math.PI/2;cone.position.set(-1.3,5.8,0);sock.add(cone);
+ sock.position.set(60,0,26);scene.add(sock);
+ const treeM=new THREE.MeshLambertMaterial({color:0x2f5a26}),trunkM=new THREE.MeshLambertMaterial({color:0x6b4a2b});
+ for(let i=0;i<70;i++){const t=new THREE.Group();const h=6+rnd()*7;const cn=new THREE.Mesh(new THREE.ConeGeometry(h*.32,h,8),treeM);cn.position.y=h/2+1.2;const tr=new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,1.4,6),trunkM);tr.position.y=.7;t.add(cn,tr);
+  const side=rnd()<.5?-1:1;t.position.set(-300+rnd()*1900,0,side*(70+rnd()*200));scene.add(t);}
+ /* markers for the flight: lift-off post, field end fence, stop mark */
+ const mkPost=(col)=>{const gp=new THREE.Group();const p=new THREE.Mesh(new THREE.BoxGeometry(.3,5,.3),new THREE.MeshLambertMaterial({color:col}));p.position.y=2.5;gp.add(p);scene.add(gp);gp.visible=false;return gp;};
+ const loPost=mkPost(0x1f6fe0),stopPost=mkPost(0xff5a1f);let loLbl=null,stopLbl=null,fieldLbl=null;
+ const fence=new THREE.Group();{const fm=new THREE.MeshLambertMaterial({color:0xc8282e}),wm=new THREE.MeshLambertMaterial({color:0xffffff});
+  for(let k=0;k<9;k++){const b=new THREE.Mesh(new THREE.BoxGeometry(.4,1.6,RWW/9),k%2?wm:fm);b.position.set(0,1.4,-RWW/2+RWW/18+k*RWW/9);fence.add(b);}
+  for(const z of [-RWW/2-.3,RWW/2+.3]){const p=new THREE.Mesh(new THREE.BoxGeometry(.3,2.4,.3),wm);p.position.set(0,1.2,z);fence.add(p);}}
+ const fieldZone=new THREE.Mesh(new THREE.PlaneGeometry(1,RWW+2),new THREE.MeshBasicMaterial({color:0x22c55e,transparent:true,opacity:.18,depthWrite:false}));fieldZone.rotation.x=-Math.PI/2;fieldZone.position.y=.1;
+ scene.add(fence,fieldZone);
+ const setSprite=(old,txt,col,bg,h,pos)=>{if(old){scene.remove(old);old.material.map.dispose();old.material.dispose();}const s=labelSprite(txt,col,bg,.042,true);s.position.copy(pos);scene.add(s);return s;};
+
+ /* ---------- aircraft (same builder as Day 2, with the wing from the design) ---------- */
+ const plane=new THREE.Group(),body=new THREE.Group();plane.add(body);scene.add(plane);
+ const white=new THREE.MeshPhongMaterial({color:0xf3f5f9,shininess:70,specular:0x444444});
+ const blue=new THREE.MeshPhongMaterial({color:0x1f6fe0,shininess:60});
+ const orange=new THREE.MeshPhongMaterial({color:0xff5a1f,shininess:60});
+ const dark=new THREE.MeshPhongMaterial({color:0x26303f,shininess:30});
+ const glass=new THREE.MeshPhongMaterial({color:0x1a3558,shininess:120,specular:0xffffff,transparent:true,opacity:.82});
+ const prof=[[0,-5.05],[.09,-5],[.16,-4.4],[.3,-3],[.47,-1.6],[.6,-.5],[.63,.5],[.58,1.4],[.5,2],[.4,2.42],[.2,2.55],[0,2.57]].map(p=>new THREE.Vector2(p[0],p[1]));
+ const lathe=(ps,phi0=0,phiL=Math.PI*2)=>{const gg=new THREE.LatheGeometry(ps,40,phi0,phiL);gg.rotateZ(-Math.PI/2);gg.scale(1,1.18,.96);return gg;};
+ body.add(new THREE.Mesh(lathe(prof),white));
+ const sprof=prof.slice(1,-1).map(p=>new THREE.Vector2(p.x*1.012,p.y));
+ body.add(new THREE.Mesh(lathe(sprof,.06,.22),blue),new THREE.Mesh(lathe(sprof,Math.PI-.28,.22),blue));
+ const eng=new THREE.Group();eng.position.x=1.9;body.add(eng);
+ eng.add(new THREE.Mesh(lathe([[0,0],[.52,.05],[.44,.55],[.21,.7],[0,.72]].map(p=>new THREE.Vector2(p[0],p[1]))),orange));
+ const spin=new THREE.Mesh(new THREE.ConeGeometry(.17,.45,20),orange);spin.rotation.z=-Math.PI/2;spin.position.x=.92;eng.add(spin);
+ const prop=new THREE.Group();prop.position.x=.76;eng.add(prop);
+ for(const s of [1,-1]){const bl=new THREE.Mesh(new THREE.BoxGeometry(.05,.95,.13),dark);bl.position.y=s*.5;bl.rotation.y=s*.25;prop.add(bl);}
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(.98,32),new THREE.MeshBasicMaterial({color:0x222222,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false}));disc.rotation.y=Math.PI/2;disc.position.x=.74;eng.add(disc);
+ const can=new THREE.Mesh(new THREE.SphereGeometry(.72,32,16,0,Math.PI*2,0,Math.PI/2),glass);can.scale.set(1.45,.62,.86);can.position.set(.55,.5,0);body.add(can);
+ function surface(span,rc,tc,camber,thick,dih,sweep,half){
+  const sh=naca(camber,thick,22),ring=[...sh.up.slice().reverse(),...sh.lo.slice(1)],M=ring.length,Ns=12;
+  const pos=[],idx=[];const z0=half?0:-span/2,z1=span/2;
+  for(let j=0;j<=Ns;j++){const z=z0+(z1-z0)*j/Ns,f=Math.abs(z)/(span/2),c=rc+(tc-rc)*f,xo=-sweep*f;
+   for(let i=0;i<M;i++){const p=ring[i];pos.push(xo+c*(.25-p[0]),c*p[1]+Math.abs(z)*Math.tan(dih*Math.PI/180),z);}}
+  for(let j=0;j<Ns;j++)for(let i=0;i<M-1;i++){const a=j*M+i,b=a+1,c2=a+M,d2=c2+1;idx.push(a,c2,b,b,c2,d2);}
+  for(const j of (half?[Ns]:[0,Ns])){const ctr=pos.length/3;const z=z0+(z1-z0)*j/Ns,f=Math.abs(z)/(span/2),c=rc+(tc-rc)*f;pos.push(-sweep*f+c*(.25-.35),c*camber/100*.6+Math.abs(z)*Math.tan(dih*Math.PI/180),z);
+   for(let i=0;i<M-1;i++){const a=j*M+i;if(j===0)idx.push(ctr,a,a+1);else idx.push(ctr,a+1,a);}}
+  const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));gg.setIndex(idx);gg.computeVertexNormals();return gg;}
+ const wingMat=new THREE.MeshPhongMaterial({color:0xf3f5f9,shininess:55,specular:0x333333,side:THREE.DoubleSide});
+ let wing=null,wingKey='',span=11,flapDef=0,flapMax=30;
+ const tip=[new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshBasicMaterial({color:0xff2020})),new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshBasicMaterial({color:0x20ff40}))];body.add(...tip);
+ const tail=new THREE.Mesh(surface(3.5,.95,.62,0,10,0,.25,false),white);tail.position.set(-4.35,.12,0);body.add(tail);
+ const fin=new THREE.Mesh(surface(1.55,1.15,.6,0,10,0,.55,true),white);fin.rotation.x=-Math.PI/2;fin.position.set(-4.3,.18,0);body.add(fin);
+ const rud=new THREE.Mesh(new THREE.BoxGeometry(.35,.9,.07),orange);rud.position.set(-5.05,1.15,0);body.add(rud);
+ let gearG=new THREE.Group();body.add(gearG);
+ const strut=(x,z,h,r=.22,y0=-.45,spat=true)=>{const s=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,h,8),dark);s.position.set(x,y0-h/2,z);gearG.add(s);
+  const wh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.12,20),dark);wh.rotation.x=Math.PI/2;wh.position.set(x,y0-h,z);gearG.add(wh);
+  if(r>.15&&spat){const sp=new THREE.Mesh(new THREE.SphereGeometry(.3,16,10),white);sp.scale.set(1.5,.85,.45);sp.position.set(x+.05,y0+.03-h,z);gearG.add(sp);}};
+ const wStruts=new THREE.Group();body.add(wStruts);
+ const flaps=[new THREE.Group(),new THREE.Group()];for(const f of flaps){const m=new THREE.Mesh(new THREE.BoxGeometry(1,.05,1),wingMat);f.add(m);f.userData.m=m;body.add(f);}
+ let LK={...DEFLOOK},lookKey='',regName='',DS={...DEF};
+ const regC=document.createElement('canvas');regC.width=512;regC.height=96;const rg=regC.getContext('2d');const regT=new THREE.CanvasTexture(regC);
+ for(const s of [1,-1]){const m=new THREE.Mesh(new THREE.PlaneGeometry(1.6,.3),new THREE.MeshBasicMaterial({map:regT,transparent:true}));m.position.set(-2.4,.05,s*.4);if(s<0)m.rotation.y=Math.PI;body.add(m);}
+ function drawReg(name){const L=(String(name||'').toUpperCase().replace(/[^A-Z]/g,'')+'POF').slice(0,3);if(L===regName)return;regName=L;
+  rg.clearRect(0,0,512,96);rg.fillStyle='#0d2a5c';rg.font='700 80px Barlow, sans-serif';rg.textAlign='center';rg.fillText('SX-'+L,256,78);regT.needsUpdate=true;}
+ drawReg('');
+ let groundY=1.52,groundPitch=0;
+ function applyLook(lk,name){
+  const key=[lk.c,lk.w,lk.t,lk.g].join();drawReg(name);if(key===lookKey)return;lookKey=key;LK={...lk};
+  const col=new THREE.Color(COLS[lk.c][1]);orange.color.copy(col);blue.color.copy(col).multiplyScalar(.78);
+  if(lk.t==='T'){tail.position.set(-4.85,1.66,0);tail.scale.set(.9,1,.9);rud.position.set(-5.3,1.0,0);}else{tail.position.set(-4.35,.12,0);tail.scale.set(1,1,1);rud.position.set(-5.05,1.15,0);}
+  body.remove(gearG);gearG=new THREE.Group();body.add(gearG);
+  if(lk.g==='tail'){strut(1.05,1.25,.85);strut(1.05,-1.25,.85);strut(-4.75,0,.12,.1,-.05);groundPitch=Math.atan((1.52-.27)/(1.05+4.75));}else{strut(.15,1.25,.85);strut(.15,-1.25,.85);strut(1.95,0,.8);groundPitch=0;}
+  if(lk.w==='high'){can.position.set(.6,.32,0);can.scale.set(1.45,.55,.9);}else{can.position.set(.55,.5,0);can.scale.set(1.45,.62,.86);}
+  wingKey='';buildWing(DS);
+ }
+ function buildWing(d){
+  DS={...d};const key=[d.S,d.AR,d.foil,d.flap,LK.w].join();
+  const s=.82+.36*(d.P-80)/270;eng.scale.set(s,s,s);
+  if(key===wingKey)return;wingKey=key;
+  if(wing){body.remove(wing);wing.geometry.dispose();}
+  const hi=LK.w==='high',wy=hi?.62:-.42,dih=hi?1.5:5,th=PERF.FOIL[d.foil].t;
+  span=Math.sqrt(d.S*d.AR);const mc=d.S/span,rc=2*mc/1.6,tc=rc*.6;
+  wing=new THREE.Mesh(surface(span,rc,tc,2,th,dih,.15,false),wingMat);wing.position.set(.45,wy,0);body.add(wing);
+  const ty=wy+span/2*Math.tan(dih*Math.PI/180);tip[0].position.set(.3,ty,-span/2);tip[1].position.set(.3,ty,span/2);
+  /* flaps along the inboard trailing edge */
+  const z0=.62,z1=Math.max(z0+.8,span/2*.55),fm=(z0+z1)/2,cAt=z=>rc+(tc-rc)*z/(span/2),cf=.26*cAt(fm);
+  flapMax=d.flap==='slotted'?38:d.flap==='plain'?28:0;
+  flaps.forEach((f,i)=>{const sg=i?1:-1,m=f.userData.m;m.scale.set(cf,1,z1-z0);m.position.set(-cf/2,-.03,0);
+   f.position.set(.45-.15*fm/(span/2)+cAt(fm)*(.25-.74),wy+fm*Math.tan(dih*Math.PI/180)-.02,sg*fm);f.visible=flapMax>0;});
+  while(wStruts.children.length){const c=wStruts.children.pop();c.geometry.dispose();}
+  if(hi)for(const sg of [1,-1]){const a=new THREE.Vector3(.35,-.35,sg*.62),b=new THREE.Vector3(.3,wy-.04,sg*span*.3),len=a.distanceTo(b);
+   const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,len,8),dark);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());wStruts.add(m);}
+ }
+ function setFlap(frac){flapDef=frac;flaps.forEach(f=>{f.rotation.z=frac*flapMax*Math.PI/180;f.visible=flapMax>0&&frac>.02;});}
+
+ /* ---------- the landing field for the current mission ---------- */
+ let fieldM=null;
+ function field(m){fieldM=m;const t=m&&m.req.ldg;fence.visible=fieldZone.visible=!!t;if(fieldLbl){scene.remove(fieldLbl);fieldLbl=null;}
+  if(t){fence.position.set(t,0,0);fieldZone.scale.x=t;fieldZone.position.x=t/2;fieldLbl=setSprite(null,`Landing field ${fmt(t)} m`,'#fff','rgba(200,40,46,.92)',2.6,new THREE.Vector3(t,5.2,0));}}
+
+ /* ---------- cameras ---------- */
+ const off=new THREE.Vector3(),offT=new THREE.Vector3();let camMode='walk',camMove=0;
+ const PRE={walk:[11,5,16],front:[18,3,0.01],top:[-2,30,.01],chase:[-22,7,20],side:[0,5,34]};
+ function camOff(mode){const k=Math.max(1,span/11);return new THREE.Vector3(...PRE[mode]).multiplyScalar(k);}
+ function cam(mode){camMode=mode;offT.copy(camOff(mode));camMove=1.4;$$('#cams [data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===mode));}
+ off.copy(camOff('walk'));offT.copy(off);
+ function resize(){const c=renderer.domElement,w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1?55:40;camera.updateProjectionMatrix();}
+ new ResizeObserver(resize).observe(renderer.domElement);resize();
+
+ /* ---------- the mission flight ---------- */
+ const SPEED=2.2,G=PERF.G;
+ let F=null;
+ function plan(d,m){const r=PERF.calc(d,m.pl);const tl=[];
+  const Vlof=r.to*PERF.KT,canTO=isFinite(r.tod)&&r.tod<RW1-30,a=canTO?Vlof*Vlof/(2*r.tod):0;
+  const roc=r.climb*PERF.FT/60,Vy=Math.max(r.Vy*PERF.KT,Vlof),gam=roc>0?Math.asin(clamp(roc/Vy,0,.35)):0;
+  const pr=Math.max(5,r.roll),tRoll=360/pr;
+  const Vapp=1.3*r.Vs0,Vtd=1.15*r.Vs0,xa=-260,ha=-xa*Math.tan(3*Math.PI/180),dec=.25*G,tR=Vtd/dec;
+  return {r,m,d,Vlof,canTO,a,tTO:canTO?Vlof/a:6,gam,Vy,tClimb:4,tRoll,Vapp,Vtd,xa,ha,tApp:-xa/((Vapp+Vtd)/2),tR,dec,ldg:r.ldg};}
+ function fly(d,m,loop){F={...plan(d,m),t:0,loop,phase:''};loPost.visible=stopPost.visible=false;if(loLbl){scene.remove(loLbl);loLbl=null;}if(stopLbl){scene.remove(stopLbl);stopLbl=null;}
+  field(m);$('#flyBtn').setAttribute('aria-pressed','true');$('#flyBtn').textContent='■ Stop';cam('chase');}
+ function stop(){F=null;$('#flyBtn').setAttribute('aria-pressed','false');$('#flyBtn').textContent='▶ Fly the mission';caption(null);loPost.visible=stopPost.visible=false;
+  if(loLbl){scene.remove(loLbl);loLbl=null;}if(stopLbl){scene.remove(stopLbl);stopLbl=null;}cam('walk');}
+ function caption(h,cls=''){const c=$('#cap');if(!h){c.classList.add('hidden');return;}c.classList.remove('hidden');if(c.innerHTML!==h)c.innerHTML=h;c.className='ov '+cls;}
+ const req=(k)=>F&&F.m.req[k]!=null;
+ const okCls=(k,v)=>req(k)?(meets(k,v,F.m.req[k])?'ok':'bad'):'';
+ const tgt=(k)=>req(k)?` · target ${RQ[k].dir>0?'≥':'≤'} ${rqVal(k,F.m.req[k],false)}`:'';
+ /* returns the aircraft state at flight time t */
+ function state(t){const f=F,S={x:0,y:0,pitch:0,bank:0,gear:1,flap:0,v:0,ground:true};
+  let T=t;
+  if(!f.canTO){S.flap=.5;S.phase='noTO';if(T<6){S.x=T*T*.8;S.v=T*1.6;}else{S.x=28.8;S.v=0;}return S;}
+  if(T<f.tTO){S.x=.5*f.a*T*T;S.v=f.a*T;S.flap=.5;S.phase='roll';if(T>f.tTO-1.2)S.pitch=(T-(f.tTO-1.2))/1.2*.12;return S;}
+  T-=f.tTO;const x0=f.r.tod,climbT=f.tClimb+f.tRoll+1;
+  if(T<climbT){S.ground=false;S.v=f.Vy;S.x=x0+f.Vy*Math.cos(f.gam)*T;
+   S.y=f.Vy*Math.sin(f.gam)*Math.max(0,T-.4)+.25*Math.min(T,1.5);S.pitch=f.gam+.08;
+   S.gear=DS.gear==='retract'?clamp(1-(T-1.5)/1.5,0,1):1;S.flap=clamp(.5-(T-2.5)/3,0,.5);
+   const tr=T-f.tClimb;S.phase=tr<0?'climb':tr<f.tRoll?'rollm':'climb2';if(tr>0&&tr<f.tRoll)S.bank=tr/f.tRoll*Math.PI*2;return S;}
+  T-=climbT;
+  if(T<f.tApp){const L=-f.xa,a2=(f.Vtd*f.Vtd-f.Vapp*f.Vapp)/(2*L),sd=Math.min(L,f.Vapp*T+.5*a2*T*T);
+   S.v=f.Vapp+a2*T;S.x=f.xa+sd;const u=clamp(S.x/f.xa,0,1);S.y=u>.12?f.ha*u:f.ha*.12*(u/.12)**2;
+   S.ground=false;S.pitch=.03+(u<.12?(.12-u)/.12*.06:0);S.flap=1;S.gear=1;S.phase='app';return S;}
+  T-=f.tApp;
+  if(T<f.tR){S.v=f.Vtd-f.dec*T;S.x=f.Vtd*T-.5*f.dec*T*T;S.flap=1;S.phase='rollout';S.pitch=Math.max(0,.06-T*.04);return S;}
+  T-=f.tR;S.x=f.ldg;S.v=0;S.flap=1;S.phase='done';S.done=T;return S;}
+ function capFor(S){const f=F,r=f.r;
+  switch(S.phase){
+   case 'noTO':return caption(`Cannot take off on this runway<small>Not enough thrust for this weight and drag: change the design.</small>`,'bad');
+   case 'roll':return caption(`Take-off run · ${uq('kt',S.v/PERF.KT,false)}<small>lift-off at 1.1 × stall speed with take-off flap</small>`);
+   case 'climb':return caption(`Lift-off at ${uq('kt',r.to,false)} after ${fmt(Math.round(r.tod/5)*5)} m${tgt('to')}<small>climbing at ${rqVal('climb',r.climb,false)}${tgt('climb')}</small>`,okCls('to',r.to)||okCls('climb',r.climb));
+   case 'rollm':case 'climb2':return caption(`Roll: 360° in ${fmt(360/r.roll,1)} s · ${fmt(r.roll)} °/s${tgt('roll')}<small>span ${fmt(r.b,1)} m: a long wing rolls slowly</small>`,okCls('roll',r.roll));
+   case 'app':return caption(`Approach at ${uq('kt',f.Vapp/PERF.KT,false)} (1.3 × stall speed, landing flap)<small>touch-down at ${uq('kt',f.Vtd/PERF.KT,false)}</small>`);
+   case 'rollout':return caption(`Landing roll · ${fmt(Math.max(0,S.x))} m<small>braking at 0.25 g</small>`);
+   case 'done':return caption(`Stopped after ${fmt(Math.round(r.ldg/5)*5)} m${tgt('ldg')}<small>cruise ${rqVal('cruise',r.cruise,false)} · range ${rqVal('range',r.range,false)} · turn ${fmt(r.turn)} °/s (not flown here)</small>`,okCls('ldg',r.ldg));}}
+
+ let last=performance.now();
+ function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  let S;
+  if(F){F.t+=dt*SPEED;S=state(F.t);capFor(S);
+   if(S.phase!=='roll'&&S.phase!=='noTO'&&!loPost.visible&&F.canTO){loPost.visible=true;loPost.position.set(F.r.tod,0,RWW/2+2);loLbl=setSprite(loLbl,`Lift-off ${fmt(Math.round(F.r.tod/5)*5)} m`,'#fff','rgba(31,111,224,.92)',2.2,new THREE.Vector3(F.r.tod,6.4,RWW/2+2));}
+   if(S.phase==='done'&&!stopPost.visible){stopPost.visible=true;stopPost.position.set(F.r.ldg,0,-RWW/2-1.5);stopLbl=setSprite(stopLbl,`Stop ${fmt(Math.round(F.r.ldg/5)*5)} m`,'#fff','rgba(255,90,31,.95)',2.2,new THREE.Vector3(F.r.ldg,6.4,-RWW/2-1.5));}
+   if(S.phase==='app'&&loPost.visible){loPost.visible=false;if(loLbl){scene.remove(loLbl);loLbl=null;}}
+   if(S.done>(F.loop?2.5:4)){if(F.loop){const {d,m}=F;fly(d,m,true);}else stop();}
+  }else S={x:-8,y:0,pitch:0,bank:0,gear:1,flap:.5,v:0,ground:true};
+  /* place the aircraft: wheels on the ground when rolling */
+  const gp=S.ground?groundPitch*(1-clamp(S.v/((F&&F.Vlof)||30)*1.6,0,1)):0;
+  plane.position.set(S.x,groundY+S.y,0);plane.rotation.set(S.bank,0,S.pitch+gp,'XYZ');
+  gearG.visible=S.gear>.5;setFlap(S.flap);prop.rotation.x+=dt*(F?60:8);
+  sky.position.copy(camera.position);
+  if(camMove>0&&!ctrl.__drag){camMove-=dt;off.lerp(offT,Math.min(1,dt*3));}
+  const P=plane.position;camera.position.copy(P).add(off);ctrl.target.copy(P);ctrl.update();off.copy(camera.position).sub(P);
+  if(camera.position.y<1.2)camera.position.y=1.2;
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+ }
+ renderer.domElement.addEventListener('pointerdown',()=>{ctrl.__drag=true;camMove=0;});addEventListener('pointerup',()=>{ctrl.__drag=false;});
+ requestAnimationFrame(frame);
+ return {design(d){buildWing(d);if(F&&!F.loop&&JSON.stringify(F.d)!==JSON.stringify(d))stop();},look:applyLook,cam,field,fly,stop,flying:()=>!!F,flyingKey:()=>F?JSON.stringify(F.d):''};
+}
+
+/* =========================================================
+   CONTROL TOWER
+   ========================================================= */
+function edDraft(){if(!ST.draft||!ST.draftDirty)ST.draft=normMission(ST.session.mission);return ST.draft;}
+$('#presets').innerHTML=PRESETS.map(p=>`<button type="button" data-p="${p.id}">${esc(p.n)}</button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;ST.draft=normMission(PRE[b.dataset.p]);ST.draftDirty=true;renderEditor();});
+function renderEditor(){const m=edDraft();
+ $$('#presets [data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===m.id));
+ $('#editor').innerHTML=`<span></span><span class="l" style="margin:0">Payload (people and bags)</span><span></span><span></span><input type="range" data-pl min="60" max="400" step="10" value="${m.pl}" aria-label="Payload"><span class="v">${fmt(m.pl)} kg</span>`+
+  REQ.map(q=>{const on=m.req[q.k]!=null,v=on?m.req[q.k]:(PRE.all.req[q.k]??(q.min+q.max)/2);
+   return `<input type="checkbox" data-on="${q.k}" ${on?'checked':''} aria-label="${q.n} counts"><span class="l ${on?'':'off'}">${q.n} <span class="note">${q.dir>0?'at least':'at most'} · ${q.s}</span></span><span></span><span></span><input type="range" data-r="${q.k}" min="${q.min}" max="${q.max}" step="${q.step}" value="${v}" class="${on?'':'off'}" aria-label="${q.n} target"><span class="v ${on?'':'off'}">${q.dir>0?'≥':'≤'} ${rqVal(q.k,v,false)}</span>`;}).join('');
+ const live=missionKey(normMission(ST.session.mission))===missionKey(m)&&ST.session.mission.n===m.n;
+ $('#mSent').className='sent '+(live?'ok':'warn');$('#mSent').textContent=live?'✓ This mission is on every iPad.':'Not sent yet.';}
+$('#editor').addEventListener('input',e=>{const t=e.target,m=edDraft();ST.draftDirty=true;
+ if(t.dataset.pl!=null)m.pl=+t.value;
+ if(t.dataset.r){m.req[t.dataset.r]=+t.value;}
+ if(t.dataset.on){const k=t.dataset.on;if(t.checked){const r=$(`#editor [data-r="${k}"]`);m.req[k]=+r.value;}else delete m.req[k];}
+ if(!/ \(edited\)$/.test(m.n))m.n=m.n+' (edited)';
+ renderEditor();});
+$('#mGo').addEventListener('click',()=>{const m=edDraft();ST.draftDirty=false;saveSession({mission:normMission(m),phase:'design',show:null});});
+$('#phaseBtns').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(b)saveSession({phase:b.dataset.ph});});
+$('#board').addEventListener('click',e=>{const t=e.target.closest('[data-pid]');if(t)saveSession({show:t.dataset.pid});});
+const nrBtn=$('#newRound');let nrArm=0;
+nrBtn.addEventListener('click',()=>{if(Date.now()-nrArm>4000){nrArm=Date.now();nrBtn.textContent='Tap again to confirm';setTimeout(()=>nrBtn.textContent='New round (clears everything)',4000);return;}
+ nrArm=0;nrBtn.textContent='New round (clears everything)';saveSession({round:(ST.session.round||1)+1,phase:'design',show:null});});
+function lanes(){const r=ST.session.round;return [...ST.pilots].map(([id,p])=>({id,...p})).filter(p=>p.round===r&&p.callsign).sort((a,b)=>(a.joined||0)-(b.joined||0));}
+function swatch(p){return `<span class="sw" style="background:${COLS[normLook(p&&p.look).c][1]}"></span>`;}
+function dots(e,m){return `<span class="dots">${REQ.filter(q=>m.req[q.k]!=null).map(q=>`<i class="${e.met.includes(q.k)?'ok':'bad'}" title="${q.n}"></i>`).join('')}</span>`;}
+function designTxt(d){return `${fmt(d.S,1)} m² · AR ${fmt(d.AR,1)} · ${PERF.FOIL[d.foil].n.toLowerCase()} · ${PERF.FLAP[d.flap].n.toLowerCase()} flaps · ${uq('hp',d.P,false)} · ${fmt(d.fuel)} L · ${PERF.GEAR[d.gear].n.toLowerCase()} gear`;}
+function coverHTML(m,b,L){const N=Object.keys(m.req).length;if(!N)return '<p class="note">No requirements set.</p>';
+ const all=b.filter(x=>x.e.n===x.e.N).length,best=b.length?b[0].e.n:0;
+ return `<div class="cov">${REQ.filter(q=>m.req[q.k]!=null).map(q=>{const n=b.filter(x=>x.e.met.includes(q.k)).length;return `<span>${q.n}</span><div class="b"><i style="width:${b.length?n/b.length*100:0}%"></i></div><span class="v">${n}/${b.length}</span>`;}).join('')}</div>
+  <p class="big">${b.length?(all?`${all} design${all===1?'':'s'} met all ${N}.`:`Nobody met all ${N}. Best: ${best} of ${N}.`):'Waiting for designs…'} <span class="note">${b.length} of ${L.length} submitted</span></p>`;}
+function renderTower(){
+ const s=ST.session,L=lanes(),m=mission(),b=board(),sh=shownEntry();
+ $$('#phaseBtns [data-ph]').forEach(x=>x.setAttribute('aria-current',x.dataset.ph===s.phase?'step':'false'));
+ $('#towerNote').textContent=`Round ${s.round} · ${L.length} student${L.length===1?'':'s'} connected.`;
+ if(!$('#editor').contains(document.activeElement))renderEditor();
+ const subIds=new Set(b.map(x=>x.id));
+ $('#board').innerHTML=(b.length?`<p class="note" style="margin:0 0 4px">Most requirements first. Tap a row to fly that design on the projector.</p><table><thead><tr><th>#</th><th>Student</th><th>Met</th><th></th></tr></thead><tbody>${b.map((x,i)=>`<tr data-pid="${esc(x.id)}" class="${sh&&sh.id===x.id?'on':''}"><td class="n">${i+1}</td><td>${swatch(x.p)}${esc(x.p.callsign)}${sh&&sh.id===x.id?' <span class="tag ok">on screen</span>':''}<div class="note">${designTxt(normDesign(x.s.d))}</div></td><td class="n">${x.e.n}/${x.e.N}</td><td>${dots(x.e,m)}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Designs appear here when students submit.</p>')+
+  (L.filter(p=>!subIds.has(p.id)).length?`<p class="note" style="margin-top:6px">Still designing: ${L.filter(p=>!subIds.has(p.id)).map(p=>esc(p.callsign)).join(', ')}</p>`:'');
+ $('#cover').innerHTML=coverHTML(m,b,L);
+ $('#mxT').innerHTML=mxHTML(m);
+ renderProj();
+}
+function renderProj(){
+ const tag=$('#flyTag'),sh=hostView()?shownEntry():null;
+ tag.classList.toggle('hidden',!sh);if(sh){const b=board(),i=b.findIndex(x=>x.id===sh.id);tag.textContent=`✈ ${sh.p.callsign} · #${i+1} · ${sh.e.n} of ${sh.e.N} met`;}
+ if(!ST.owner||ST.view!=='proj')return;
+ const s=ST.session,m=mission(),b=board(),L=lanes();let h;
+ if(s.phase==='debrief'){h=`<div class="card pj"><div class="note">Debrief</div><h2>${b.some(x=>x.e.n===x.e.N)?'Every design is a compromise':'No aircraft can do it all'}</h2>${coverHTML(m,b,L)}</div>
+   <div class="card pj"><h3 style="font-size:clamp(18px,1.6vw,26px)">Every change is a trade-off</h3><p class="note">One change to a typical light aircraft. Green helps, red hurts.</p>${mxHTML(m)}</div>`;}
+ else{const e=sh?sh.e:null;
+  h=`<div class="card pj"><div class="note">Mission · payload ${fmt(m.pl)} kg</div><h2>${esc(m.n)}</h2><p>${esc(m.d)}</p>${e?rqRows(e,m,esc(sh.p.callsign)):`<div class="rqs" style="grid-template-columns:minmax(0,1fr) auto">${REQ.filter(q=>m.req[q.k]!=null).map(q=>`<span class="nm">${q.n}<small>${q.s}</small></span><span class="yv">${q.dir>0?'≥':'≤'} ${rqVal(q.k,m.req[q.k])}</span>`).join('')}</div>`}</div>
+   <div class="card pj pjList"><div class="tline" style="justify-content:space-between"><h3 style="font-size:clamp(18px,1.6vw,26px)">Submitted designs</h3><span class="note">${b.length} of ${L.length} · tap to fly</span></div>
+   <div class="plist">${b.length?b.map((x,i)=>`<button type="button" class="prow ${sh&&sh.id===x.id?'on':''}" data-pid="${esc(x.id)}" aria-pressed="${!!(sh&&sh.id===x.id)}"><b class="rk">${i+1}</b>${swatch(x.p)}<span class="nm">${esc(x.p.callsign)}<small>${designTxt(normDesign(x.s.d))}</small></span><span class="sc">${x.e.n}/${x.e.N}<br>${dots(x.e,m)}</span></button>`).join(''):'<p>Waiting for designs…</p>'}</div></div>`;}
+ $('#projView').innerHTML=h;
+}
+$('#projView').addEventListener('click',e=>{const t=e.target.closest('[data-pid]');if(t)saveSession({show:t.dataset.pid});});
+
+/* =========================================================
+   DATA (Firebase through the shared connector)
+   ========================================================= */
+let pendingSession=null,pendingAt=0,sq=Promise.resolve();
+const canon=o=>{const f=v=>{if(v===null||v===undefined)return undefined;if(typeof v!=='object')return v;const ks=Object.keys(v).sort(),r={};for(const k of ks){const x=f(v[k]);if(x!==undefined&&!(typeof x==='object'&&!Object.keys(x).length))r[k]=x;}return r;};return JSON.stringify(f(o));};
+function saveSession(patch){ST.session={...ST.session,...patch};pendingSession=ST.session;pendingAt=Date.now();onData();
+ if(!ST.db)return;const snap=JSON.parse(JSON.stringify(ST.session));sq=sq.then(()=>ST.db.doc('session/live').set(snap)).catch(()=>{});}
+function mineFresh(){const m=ST.mine,r=ST.session.round;if(!m||m.round!==r)return {callsign:ST.callsign,look:ST.look,joined:m?.joined||Date.now(),round:r};return m;}
+let wq=Promise.resolve();
+function saveMine(patch){if(ST.solo||!ST.db||!ST.me)return;const doc={...mineFresh(),...patch,callsign:ST.callsign,look:ST.look,t:Date.now()};ST.mine=doc;
+ wq=wq.then(()=>ST.db.doc('pilots/'+ST.me).set(doc)).catch(()=>{});}
+function checkNewRound(){
+ if(ST.solo||ST.owner||!ST.sessionLoaded)return;
+ const key=location.search+'#'+ST.session.round,prev=LS.get('roundKey',null);if(prev===key)return;LS.set('roundKey',key);
+ D={...DEF};LS.set('d',D);if(R3)R3.stop();
+ $('#hint').innerHTML=prev?'<b>New round.</b> Your design has been reset. '+HINT0:HINT0;
+ if(prev)updateIfNewer();
+}
+function updateIfNewer(){if(!window.BUILD_ID||!/^https?:$/.test(location.protocol))return;
+ fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/BUILD_ID="(\w+)"/);if(m&&m[1]!==window.BUILD_ID)location.reload();}).catch(()=>{});}
+let joinSig='',lastMKey='',lastShow='';
+function onData(){
+ checkNewRound();
+ if(!ST.solo&&!ST.owner&&ST.pilotsLoaded&&ST.sessionLoaded&&ST.callsign){const mm=ST.mine,sig=ST.session.round+':'+ST.callsign+':'+JSON.stringify(ST.look);if((!mm||mm.round!==ST.session.round||mm.callsign!==ST.callsign||JSON.stringify(normLook(mm.look))!==JSON.stringify(ST.look))&&joinSig!==sig){joinSig=sig;saveMine({});}}
+ updateUI();if(ST.owner)renderTower();
+}
+function updateUI(){
+ const s=ST.session,tower=ST.owner&&ST.view==='tower',proj=ST.owner&&ST.view==='proj',owner=tower||proj;
+ $('#who').textContent='Designer: '+(ST.callsign||'—');
+ $('#tabTower').setAttribute('aria-pressed',ST.view==='tower');$('#tabProj').setAttribute('aria-pressed',ST.view==='proj');$('#tabPilot').setAttribute('aria-pressed',ST.view==='pilot');
+ $('#pilotView').classList.toggle('hidden',owner);$('#towerView').classList.toggle('hidden',!tower);
+ document.body.classList.toggle('pilot',!owner);document.body.classList.toggle('proj',proj);
+ $('#presentBtn').classList.toggle('hidden',!owner);$('#who').classList.toggle('hidden',owner);$('#presentBtn').setAttribute('aria-pressed',proj);$('#presentBtn').textContent=proj?'Control tower':'Projector';$('#qrBtn2').classList.toggle('hidden',!proj);$('#courseBtn').classList.toggle('hidden',!ST.owner);
+ const names={design:'Design',debrief:'Debrief'};
+ $('#phaseChip').textContent=ST.solo?'Solo':`Round ${s.round} · ${names[s.phase]||''}`;
+ const B=ST.solo?(ST.signedOut?'Could not connect to the class. Check the Wi‑Fi and reload the page. Until then you design solo.':'Solo: pick a mission and design an aircraft for it.'):
+  owner?{design:'Students are designing. Tap a submitted design to fly it on the projector.',debrief:'Debrief: the trade-off table is on every iPad.'}[s.phase]:
+  {design:'Design an aircraft for the mission: meet as many requirements as you can, then submit.',debrief:'Debrief: why no aircraft can do it all.'}[s.phase];
+ $('#banner').className=(!ST.solo&&s.phase==='design'&&!owner)?'go':'';$('#bannerTxt').textContent=B||'';
+ $$('#units button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===ST.units));
+ const m=mission(),mk=missionKey(m);
+ if(R3){const sd=shownDesign();R3.look(sd.look,sd.name);if(mk!==lastMKey){lastMKey=mk;R3.field(m);}
+  if(hostView()){const sh=shownEntry(),id=sh?sh.id+':'+JSON.stringify(sh.s.d)+mk:'';if(id!==lastShow){lastShow=id;if(sh)R3.fly(normDesign(sh.s.d),m,true);else R3.stop();}}
+  else if(lastShow){lastShow='';R3.stop();}}
+ syncCtl();
+}
+
+/* =========================================================
+   NAME, PIN, QR, FULL SCREEN, PRESENT
+   ========================================================= */
+let lkDraft=null;
+function paintUI(){const l=lkDraft;$('#lkCol').innerHTML=COLS.map((c,i)=>`<button type="button" data-c="${i}" aria-label="${c[0]}" aria-pressed="${l.c===i}" style="background:${c[1]}"></button>`).join('');
+ for(const [id,k] of [['#lkW','w'],['#lkT','t'],['#lkG','g']])$$(id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===l[k]));
+ if(R3)R3.look(l,$('#nameIn').value);}
+$('.paint').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!lkDraft)return;
+ if(b.dataset.c!=null)lkDraft.c=+b.dataset.c;else{const k={lkW:'w',lkT:'t',lkG:'g'}[b.parentElement.id];if(k)lkDraft[k]=b.dataset.v;}paintUI();});
+$('#nameIn').addEventListener('input',()=>{if(R3&&lkDraft)R3.look(lkDraft,$('#nameIn').value);});
+$('#nameDlg').addEventListener('close',()=>{lkDraft=null;updateUI();});
+function askName(){$('#nameIn').value=ST.callsign||'';lkDraft={...ST.look};paintUI();try{$('#nameDlg').showModal();}catch(e){$('#nameDlg').setAttribute('open','');}setTimeout(()=>$('#nameIn').focus(),50);}
+$('#nameForm').addEventListener('submit',e=>{const v=$('#nameIn').value.trim().slice(0,20);if(!v){e.preventDefault();return;}ST.callsign=v;LS.set('callsign',v);if(lkDraft){ST.look=normLook(lkDraft);LS.set('look',ST.look);}goFS();onData();});
+$('#who').addEventListener('click',()=>{if(!ST.owner||ST.view==='pilot')askName();});
+$('#iAmHost').addEventListener('click',()=>{try{$('#nameDlg').close();}catch(e){}$('#pinMsg').textContent='';$('#pinIn').value='';try{$('#pinDlg').showModal();}catch(e){$('#pinDlg').setAttribute('open','');}});
+$('#pinCancel').addEventListener('click',()=>{$('#pinDlg').close();if(!ST.callsign&&!ST.owner)askName();});
+$('#pinForm').addEventListener('submit',async e=>{e.preventDefault();try{await FB.becomeHost($('#pinIn').value.trim());location.reload();}catch(err){$('#pinMsg').textContent='That PIN is not right for this room.';}});
+$('#tabTower').addEventListener('click',()=>setView('tower'));
+$('#tabProj').addEventListener('click',()=>setView('proj'));
+$('#tabPilot').addEventListener('click',()=>setView('pilot'));
+$('#units').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;ST.units=b.dataset.u;LS.set('units',ST.units);updateUI();if(ST.owner)renderTower();});
+$('#cams').addEventListener('click',e=>{const b=e.target.closest('[data-cam]');if(b&&R3)R3.cam(b.dataset.cam);});
+$('#flyBtn').addEventListener('click',()=>{if(!R3)return;if(R3.flying())R3.stop();else{const sd=shownDesign();R3.fly(sd.d,mission(),hostView());}});
+const FE=document.documentElement,fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement),fsReq=FE.requestFullscreen||FE.webkitRequestFullscreen;
+function goFS(){if(fsOn()||!fsReq)return;try{const r=fsReq.call(FE);if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+if(fsReq)$('#fsBtn').classList.remove('hidden');
+$('#fsBtn').addEventListener('click',()=>{if(fsOn()){const x=document.exitFullscreen||document.webkitExitFullscreen;try{const r=x.call(document);if(r&&r.catch)r.catch(()=>{});}catch(e){}}else goFS();});
+const fsSync=()=>{const on=fsOn();$('#fsBtn').setAttribute('aria-pressed',on);$('#fsBtn span').textContent=on?'Exit':'Full screen';};
+document.addEventListener('fullscreenchange',fsSync);document.addEventListener('webkitfullscreenchange',fsSync);
+function setView(v){ST.view=v;if(v==='proj')goFS();lastShow='';onData();}
+$('#presentBtn').addEventListener('click',()=>setView(ST.view==='proj'?'tower':'proj'));
+const JOIN_URL=FB.joinUrl();
+function openQR(){$('#qrOverlay').classList.remove('hidden');$('#qrUrl').textContent=JOIN_URL;$('#qrCode').textContent=FB.room;
+ try{const qr=qrcode(0,'M');qr.addData(JOIN_URL);qr.make();$('#qrSvg').innerHTML=qr.createSvgTag({cellSize:8,margin:2,scalable:true});}catch(e){$('#qrSvg').innerHTML='<p>QR unavailable: use the room code.</p>';}}
+$('#qrBtn').addEventListener('click',openQR);$('#qrBtn2').addEventListener('click',openQR);
+$('#qrClose').addEventListener('click',()=>$('#qrOverlay').classList.add('hidden'));
+addEventListener('keydown',e=>{if(e.key==='Escape')$('#qrOverlay').classList.add('hidden');});
+
+/* =========================================================
+   BOOT
+   ========================================================= */
+async function boot(){
+ if(!FB.configured||!FB.room){location.replace('./'+location.search);return;}
+ $('#roomChip').classList.remove('hidden');$('#roomTxt').textContent=FB.room;$('#courseBtn').href=FB.pageUrl('home');
+ const r=await FB.start().catch(()=>null);
+ if(!r||r.missing){$('#msgBox').classList.remove('hidden');$('#msgTxt').innerHTML=r&&r.missing?`Room <b>${esc(FB.room)}</b> was not found. <a href="./">Back to the start page</a>.`:'Could not reach the class. Check the Wi‑Fi and reload the page.';return;}
+ const db=await claude.use('db'),user=await claude.use('user');
+ if(!db||!user){ST.solo=true;ST.signedOut=true;onData();return;}
+ ST.db=db;ST.me=await user.id();ST.owner=await user.isOwner();ST.solo=false;ST.view=ST.owner?'tower':'pilot';
+ if(ST.owner)$('#viewTabs').classList.remove('hidden');
+ db.doc('session/live').onSnapshot(s=>{ST.sessionLoaded=true;if(pendingSession&&(Date.now()-pendingAt>4000||(s.exists&&canon(s.data())===canon(pendingSession))))pendingSession=null;if(s.exists&&!pendingSession)ST.session={...DEFS,...s.data()};if(!s.exists){if(ST.owner)saveSession({});}onData();});
+ db.collection('pilots').onSnapshot(qs=>{ST.pilotsLoaded=true;const m=new Map();for(const d of qs.docs)m.set(d.id,d.data());ST.pilots=m;ST.mine=m.get(ST.me)||ST.mine;onData();});
+ if(!ST.owner&&!ST.callsign)askName();
+ onData();
+}
+R3=initR3();if(!R3)$('#noGL').style.display='grid';
+syncCtl();onData();boot();
+window.DES={ST,PERF,evaluate,mission,board,get D(){return D;},MX};
+</script>
+</body>
+</html>

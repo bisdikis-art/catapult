@@ -425,7 +425,7 @@ window.FIREBASE_CONFIG = {
   measurementId: "G-TK1VQG8395"
 };
 </script>
-<script>window.BUILD_ID="08ad37acd3";window.GAME="catapult";</script>
+<script>window.BUILD_ID="f0dc9d00a4";window.GAME="catapult";</script>
 <script>
 /* Firebase connector shared by every page of the platform.
    window.GAME names the page: 'home', 'catapult' (Day 1), 'lift' (Day 2), 'downwash' (Day 3) ...
@@ -434,7 +434,7 @@ window.FIREBASE_CONFIG = {
 window.FB=(()=>{
  const cfg=window.FIREBASE_CONFIG||{},qs=new URLSearchParams(location.search);
  const GAME=window.GAME||'catapult';
- const PAGES={home:'./',catapult:'catapult.html',lift:'lift.html',downwash:'downwash.html'};
+ const PAGES={home:'./',catapult:'catapult.html',lift:'lift.html',downwash:'downwash.html',design:'design.html'};
  const clean=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,12);
  const room=clean(qs.get('room'));
  const configured=!!(window.firebase&&cfg.apiKey&&!/PASTE/.test(cfg.apiKey+cfg.databaseURL));
