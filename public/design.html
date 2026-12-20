@@ -132,6 +132,14 @@ main{max-width:1280px;margin:0 auto;padding:14px}
 .sent{font-size:13px;font-weight:600}.sent.ok{color:var(--ok)}.sent.warn{color:var(--warn)}
 tr[data-pid]{cursor:pointer}tr.on td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .big{font-size:17px;font-weight:600;margin:4px 0}
+.modeBar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 2px}
+.modeBar b{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.6px}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{min-height:28px;padding:1px 12px;font-size:13.5px;border:0;border-radius:0;background:transparent;box-shadow:none}
+.seg button[aria-pressed=true]{background:var(--sky);color:#fff}
+.pv.simple .ctl.adv,.pv.simple #mass{display:none}
+#presets button small{display:block;font-weight:500;font-size:11.5px;opacity:.75}
+@media(min-width:1000px){#mxCard{grid-column:span 2}}
 /* tower */
 .tgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
 .phases{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.phases button{flex:1 1 120px}
@@ -199,6 +207,7 @@ dialog input{width:100%;font-size:20px;padding:12px;border-radius:10px;border:1p
  body.pilot #radar{height:148px}
  body.pilot .kv .v{font-size:15.5px}
  body.pilot .ctl label,body.pilot .ctl .lb{font-size:13.5px}body.pilot .ctl output{font-size:16px}
+ body.pilot .pv:not(.simple) .ctl .lb .note{display:none}body.pilot .pv:not(.simple) .ctl .sg button{min-height:27px}body.pilot .pv:not(.simple) .ctl .sg{margin:1px 0 2px}body.pilot .seg button{min-height:26px}
 }
 @media(max-width:1100px){header h1 small{display:none}header h1{font-size:19px}.chip{font-size:13px;padding:3px 8px}.chip b{font-size:16px}header button,header a.hb{font-size:13px;padding:3px 8px}}
 @media(max-width:699px){.pv{grid-template-columns:minmax(0,1fr);grid-template-areas:"task" "ctl" "perf"}#cap{max-width:calc(100% - 20px);top:auto;bottom:60px}#spec{display:none}}
@@ -260,7 +269,7 @@ body.proj #cams button:not(#flyBtn):not(#qrBtn2):not(#presentBtn){display:none}
 <section id="pilotView">
  <div class="pv">
   <div class="card" id="task"></div>
-  <div class="card" id="ctl"><div id="ctls"></div><p class="hint" id="hint"></p></div>
+  <div class="card" id="ctl"><div class="modeBar"><b id="clsName"></b><div class="seg" id="modeSg" role="group" aria-label="Panel"><button type="button" data-mode="simple">Simple</button><button type="button" data-mode="adv">Advanced</button></div></div><div id="ctls"></div><p class="hint" id="hint"></p></div>
   <div class="card" id="perf">
    <div class="tline" style="justify-content:space-between"><b>Your aircraft against the mission</b><span class="note"><span style="color:var(--acc)">■</span> yours <span style="color:var(--mute)">┅</span> target</span></div>
    <canvas id="radar" aria-label="Radar chart: each axis is one requirement; further out is better"></canvas>
@@ -353,7 +362,7 @@ window.FIREBASE_CONFIG = {
   measurementId: "G-TK1VQG8395"
 };
 </script>
-<script>window.BUILD_ID="269727e43c";window.GAME="design";</script>
+<script>window.BUILD_ID="8494eb25cb";window.GAME="design";</script>
 <script>
 /* Firebase connector shared by every page of the platform.
    window.GAME names the page: 'home', 'catapult' (Day 1), 'lift' (Day 2), 'downwash' (Day 3) ...
@@ -440,7 +449,7 @@ const fmt=(v,d=0)=>(+v).toLocaleString('en-GB',{minimumFractionDigits:d,maximumF
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* =========================================================
-   PERFORMANCE MODEL (simplified, one consistent light-aircraft model)
+   PERFORMANCE MODEL (simplified: one light-aircraft model, one jet model)
    ========================================================= */
 const PERF=(()=>{
  const G=9.81,KT=.514444,FT=.3048,NM=1852,HP=745.7,E=.8;
@@ -508,41 +517,165 @@ function naca(camber,thick,N=36){
 }
 
 
+const JETM=(()=>{
+ const G=9.81,KT=.514444,FT=.3048,RAD=Math.PI/180;
+ const atm=ft=>{const h=ft*FT;if(h<11000){const T=288.15-.0065*h;return {rho:1.225*Math.pow(T/288.15,4.2559),a:20.05*Math.sqrt(T)};}return {rho:.36392*Math.exp(-(h-11000)/6341.6),a:295.07};};
+ const SL=atm(0);
+ const CLS={
+  airliner:{foil:{thin:{n:'Thin',t:.08,k:.84,cl:1.35},super:{n:'Supercritical',t:.11,k:.9,cl:1.45},thick:{n:'Thick',t:.14,k:.84,cl:1.6}},
+   hl:{none:{n:'None',dl:0,dt:0,m:0},flaps:{n:'Flaps',dl:.9,dt:.45,m:4},slats:{n:'Slats + flaps',dl:1.5,dt:.75,m:9}},
+   f0:4000,f1:1.6,fF0:.4,fF1:.035e-3,Cf:.0028,nac:.0025,ew:25,fuelK:.54,fuelFus:p=>0,nlim:2.5,ab:false,tsfc:.55,hCr:35000,hTurn:15000,helix:.07,Vroll:250,dec:.3,body:.03,mu:.02,swp:1,vmax:129,climbT:.85},
+  fighter:{foil:{thin:{n:'Thin',t:.04,k:.95,cl:1.4},std:{n:'Medium',t:.06,k:.92,cl:1.55},thick:{n:'Thick',t:.09,k:.9,cl:1.7}},
+   hl:{none:{n:'None',dl:0,dt:0,m:0},flaps:{n:'Flaps',dl:.5,dt:.3,m:6},slats:{n:'Slats + flaps',dl:.8,dt:.5,m:12}},
+   f0:5000,f1:.3,fF0:.45,fF1:.03e-3,Cf:.003,nac:0,ew:14,fuelK:.54,fuelFus:p=>1000+.6*p,nlim:9,ab:true,tsfc:.85,hCr:36000,hTurn:15000,helix:.13,Vroll:350,dec:.35,body:.015,mu:.02,swp:.5,vmax:300,climbT:1}};
+ const maxFuel=(d,c)=>{const C=CLS[c],f=C.foil[d.foil],b=Math.sqrt(d.AR*d.S),cb=d.S/b;return C.fuelK*d.S*cb*f.t*800+C.fuelFus(d.pl||0);};
+ function calc(d,pl,c){
+  const C=CLS[c],fo=C.foil[d.foil],hl=C.hl[d.hl],L=d.sweep*RAD,cs=Math.cos(L),tc=fo.t,csw=Math.pow(cs,C.swp);
+  const b=Math.sqrt(d.AR*d.S),cb=d.S/b,S=d.S,T0=d.T*1000;
+  const fuelMax=C.fuelK*S*cb*tc*800+C.fuelFus(pl),fuel=Math.min(d.fuel*1000,fuelMax);
+  const mFus=C.f0+C.f1*pl,mWing=8*Math.pow(S,1.15)*Math.pow(d.AR,.6)/cs*Math.pow(.12/tc,.3)*Math.sqrt(C.nlim/2.5),mEng=C.ew*d.T,mHL=hl.m*S;
+  const m=mFus+mWing+mEng+mHL+fuel+pl;
+  const f=C.fF0+C.fF1*pl+2.05*S*C.Cf*(1+2.7*tc+100*tc**4)+C.nac*d.T,CD0=f/S;
+  const e=.85*(1-.2*(d.sweep/45)**2),k=1/(Math.PI*d.AR*e);
+  const clC=fo.cl*csw,clT=(fo.cl+hl.dt)*csw,clL=(fo.cl+hl.dl)*csw;
+  const Cpk=.02+.5*tc*cs*cs+C.body;
+  const dCDc=(M,CL)=>{const Mdd=Math.min(1,fo.k/cs-tc/(cs*cs)-CL/(10*cs**3)),Mcr=Math.min(.97,Mdd-.108);
+   if(M<1){return Math.min(Cpk,M>Mcr?20*(M-Mcr)**4:0);}const lo=Math.min(Cpk,20*Math.max(0,1-Mcr)**4);if(M<1.1)return lo+(Cpk-lo)*(M-1)/.1;return Cpk*(1.1/M);};
+  const Mdd=CL=>Math.min(1,fo.k/cs-tc/(cs*cs)-CL/(10*cs**3));
+  const thrust=(M,ft,ab)=>{const s=atm(ft).rho/1.225;if(C.ab){return ab?T0*Math.pow(s,.75)*(1+.35*Math.min(M,2.5)):.62*T0*Math.pow(s,.75)*(1+.1*M);}return T0*Math.pow(s,.8)*Math.max(.2,1-.45*M);};
+  const drag=(V,ft,W,n=1,comp=true)=>{const A=atm(ft),q=.5*A.rho*V*V,CL=n*W/(q*S);return q*S*(CD0+k*CL*CL+(comp?dCDc(V/A.a,CL):0));};
+  const vs=(W,cl,ft=0)=>Math.sqrt(2*W/(atm(ft).rho*S*cl));
+  const W=m*G;
+  /* take-off */
+  const VsTO=vs(W,clT),Vlof=1.15*VsTO,Va=.7*Vlof,qa=.5*1.225*Va*Va;
+  const acc=(thrust(Va/SL.a,0,true)-qa*S*(CD0+k*.09)-C.mu*(W-qa*S*.3))/m,tod=acc>0?Vlof*Vlof/(2*acc):Infinity;
+  /* cruise (airliner: Mach at 35 000 ft, up to drag divergence) / top speed (fighter: afterburner at 36 000 ft) */
+  const Acr=atm(C.hCr),Wc=(m-.4*fuel)*G;let cruise=0,Vc=0;
+  if(C.ab){for(let M=2.5;M>=.4;M-=.01){const V=M*Acr.a;if(thrust(M,C.hCr,true)>=drag(V,C.hCr,Wc)){cruise=M;break;}}}
+  else{let best=0;for(let M=.4;M<=.99;M+=.005){const V=M*Acr.a,q=.5*Acr.rho*V*V,CL=Wc/(q*S);if(CL>clC*.6)continue;if(.9*thrust(M,C.hCr)<drag(V,C.hCr,Wc))break;if(M>Mdd(CL)+.02)break;best=M;}cruise=best;}
+  Vc=cruise*Acr.a;
+  /* climb at sea level */
+  let roc=-1e9,Vy=0;const Vs1=vs(W,clC);for(let V=Vs1*1.25;V<=C.vmax;V+=1){const r=(C.climbT*thrust(V/SL.a,0,true)-drag(V,0,W))*V/W;if(r>roc){roc=r;Vy=V;}}
+  /* landing */
+  const mL=m-(C.ab?.7:.85)*fuel,Vs0=vs(mL*G,clL),Vtd=1.2*Vs0,ldg=Vtd*Vtd/(2*C.dec*G);
+  /* sustained turn at 15 000 ft */
+  const At=atm(C.hTurn),Wt=(m-.5*fuel)*G;let turn=0;
+  for(let V=vs(Wt,clC,C.hTurn)*1.1;V<.95*At.a;V+=2){const q=.5*At.rho*V*V,ex=thrust(V/At.a,C.hTurn,true)-q*S*CD0;if(ex<=0)continue;
+   const n=Math.min(Math.sqrt(ex*q*S/k)/Wt,clC*q*S/Wt,C.nlim);if(n<=1)continue;const om=G*Math.sqrt(n*n-1)/V;if(om>turn)turn=om;}
+  /* roll */
+  const roll=C.helix*2*C.Vroll*KT/b;
+  /* range: Breguet at the cruise condition (fighters cruise dry near Mach 0.85) */
+  let Vr=Vc,LD=0;{const Mr=C.ab?Math.min(.85,cruise||.85):cruise;Vr=Mr*Acr.a;const q=.5*Acr.rho*Vr*Vr,Wm=(m-.45*fuel)*G,CL=Wm/(q*S);LD=CL/(CD0+k*CL*CL+dCDc(Mr,CL));
+   if(C.ab&&.62*T0*Math.pow(Acr.rho/1.225,.75)*(1+.1*Mr)<drag(Vr,C.hCr,Wm))LD*=.75;}
+  const range=Vc>0||C.ab?(Vr/KT)/C.tsfc*LD*Math.log(m/(m-.9*fuel)):0;
+  return {b,c:cb,m,W,S,mWing,mEng:mEng,mFuel:fuel,mGear:0,mFlap:mHL,mBase:mFus,payload:pl,fuel:fuel/1000,maxFuel:fuelMax/1000,CD0,k,clC,clT,clL,Vs1,VsTO,Vs0,WS:m/S,TW:T0/W,
+   to:Vlof/KT,tod,cruise,cruiseKt:Vc/KT,climb:roc/FT*60,ldg,turn:turn/RAD,roll:roll/RAD,range,Vy:Vy/KT,LD};
+ }
+ return {CLS,calc,maxFuel,atm};
+})();
+
+
+/* =========================================================
+   AIRCRAFT CLASSES: each mission names one; each class has its own
+   model, controls, requirement scales and trade-off table
+   ========================================================= */
+const fixR=r=>{r.span=r.b;if(!(r.climb>0))r.climb=0;if(!(r.range>0))r.range=0;if(!(r.cruise>0))r.cruise=0;if(!(r.turn>0))r.turn=0;return r;};
+const RK=['to','cruise','climb','ldg','turn','roll','range','span'];
+const rq=(k,n,s,dir,min,max,step,u)=>({k,n,s,dir,min,max,step,u});
+const LIGHT_REQ=[...PERF.REQ,rq('span','Wingspan','fits the hangar',-1,6,20,.5,'span')];
+const KL={
+ light:{n:'Light aircraft',pu:'kg',plMin:60,plMax:400,plStep:10,plN:'Payload (people and bags)',
+  calc:(d,pl)=>fixR(PERF.calc(d,pl)),maxFuel:d=>PERF.maxFuel(d),fuelU:'L',
+  REQ:LIGHT_REQ,
+  CTL:[
+   {k:'S',l:'Wing area',t:'r',min:8,max:30,step:.5,g:0,h:'A bigger wing lowers the stall speed: slower take-off, shorter landing, tighter turns. But it adds drag and weight: slower cruise.'},
+   {k:'AR',l:'Aspect ratio',t:'r',min:5,max:14,step:.5,g:0,h:'A long, slender wing has less induced drag: better climb and range. But the long span rolls slowly, weighs more and is weaker in tight turns.'},
+   {k:'foil',l:'Aerofoil',t:'s',adv:1,g:0,opts:[['thin','Thin','9 %'],['std','Medium','13 %'],['thick','Thick','18 %']],h:'Thick: higher C<sub>L max</sub>, room for fuel and a lighter structure. Thin: less drag, faster cruise.'},
+   {k:'flap',l:'Flaps',lx:' <span class="note" style="font-weight:500">extra C<sub>L max</sub> for landing</span>',t:'s',adv:1,g:0,opts:[['none','None',''],['plain','Plain','+0.45'],['slotted','Slotted','+0.9']],h:'Flaps raise C<sub>L max</sub> for take-off and landing. They add weight (and slotted ones some drag) and do nothing in cruise.'},
+   {k:'P',l:'Engine power',t:'r',min:80,max:350,step:10,g:1,h:'More power: faster cruise and better climb. A bigger engine is heavier and burns more fuel per hour.'},
+   {k:'fuel',l:'Fuel',t:'r',min:20,max:480,step:5,g:1,h:'More fuel: more range. But fuel is weight, so everything else gets a little worse. The tanks are inside the wing.'},
+   {k:'gear',l:'Landing gear',t:'s',adv:1,g:1,opts:[['fixed','Fixed',''],['retract','Retractable','']],h:'Retractable gear removes a lot of parasite drag: faster cruise and more range. It is heavier.'}],
+  groups:['Wing','Engine, fuel and gear'],
+  DEF:{S:16,AR:7.5,foil:'std',flap:'plain',P:180,fuel:150,gear:'fixed'},
+  parts:r=>[['Airframe',r.mBase,'#94a3b8'],['Wing',r.mWing,'#1f6fe0'],['Engine',r.mEng,'#ff5a1f'],['Gear & flaps',r.mGear+r.mFlap,'#7c3aed'],['Fuel',r.mFuel,'#f2b705'],['Payload',r.payload,'#178a4a']],
+  MX:{base:'a typical light aircraft',pl:200,d0:{S:16,AR:7.5,foil:'std',flap:'plain',P:180,fuel:110,gear:'fixed'},rows:[['Bigger wing area',d=>({...d,S:d.S*1.3})],['Higher aspect ratio',d=>({...d,AR:d.AR+3})],['Thicker aerofoil',d=>({...d,foil:'thick'})],['Slotted flaps',d=>({...d,flap:'slotted'})],
+   ['More power',d=>({...d,P:d.P+80})],['More fuel',d=>({...d,fuel:d.fuel+70})],['Retractable gear',d=>({...d,gear:'retract'})]]},
+  txt:d=>`${fmt(d.S,1)} m² · AR ${fmt(d.AR,1)} · ${PERF.FOIL[d.foil].n.toLowerCase()} · ${PERF.FLAP[d.flap].n.toLowerCase()} flaps · ${uq('hp',d.P,false)} · ${fmt(d.fuel)} L · ${PERF.GEAR[d.gear].n.toLowerCase()} gear`},
+ airliner:{n:'Jet airliner',pu:'t',plMin:2000,plMax:90000,plStep:1000,plN:'Payload (passengers and cargo)',
+  calc:(d,pl)=>fixR(JETM.calc(d,pl,'airliner')),maxFuel:(d,pl)=>JETM.maxFuel({...d,pl},'airliner')/1000,fuelU:'t',
+  REQ:[rq('to','Take-off speed','lift-off speed',-1,110,190,1,'kt'),rq('cruise','Cruise Mach','at 35 000 ft',1,.6,.95,.01,'mach'),rq('climb','Climb rate','sea level, climb thrust',1,1000,6000,100,'fpm'),
+   rq('ldg','Landing field','landing roll',-1,400,2500,50,'m'),rq('turn','Manoeuvrability','sustained turn, 15 000 ft',1,3,12,.5,'dps'),rq('roll','Roll rate','at 250 kt',1,8,60,1,'dps'),
+   rq('range','Range','with full tanks',1,500,9000,100,'nm'),rq('span','Wingspan','fits the airport gate',-1,20,90,1,'span')],
+  CTL:[
+   {k:'S',l:'Wing area',t:'r',min:60,max:900,step:5,g:0,h:'A bigger wing lowers the stall speed: slower take-off and landing. But it is heavier and the span grows: will it fit the gate?'},
+   {k:'AR',l:'Aspect ratio',t:'r',min:6,max:12,step:.5,g:0,h:'A long, slender wing has less induced drag: better climb and range. But the span grows and the wing gets heavier.'},
+   {k:'sweep',l:'Wing sweep',t:'r',min:0,max:40,step:1,g:0,h:'Sweep delays the shock waves near Mach 1: a faster cruise. But it lowers C<sub>L max</sub> (faster take-off and landing) and makes the wing heavier.'},
+   {k:'foil',l:'Aerofoil',t:'s',adv:1,g:0,opts:[['thin','Thin','8 %'],['super','Supercritical','11 %'],['thick','Thick','14 %']],h:'Thin and supercritical aerofoils fly closer to Mach 1 before drag rises. Thick ones lift more at low speed and hold more fuel.'},
+   {k:'hl',l:'High-lift',lx:' <span class="note" style="font-weight:500">extra C<sub>L max</sub></span>',t:'s',adv:1,g:0,opts:[['none','None',''],['flaps','Flaps','+0.9'],['slats','+ Slats','+1.5']],h:'Flaps and slats raise C<sub>L max</sub> for take-off and landing. They add weight and do nothing in cruise.'},
+   {k:'T',l:'Thrust',t:'r',min:80,max:1400,step:10,g:1,h:'More thrust: shorter take-off, better climb, faster cruise. Engines are heavy, add drag and four engines appear above 600 kN.'},
+   {k:'fuel',l:'Fuel',t:'r',min:2,max:260,step:1,g:1,h:'More fuel: more range. But fuel is weight: take-off, climb and landing all get worse. The tanks are inside the wing.'}],
+  groups:['Wing','Engines and fuel'],
+  DEF:{S:120,AR:9,sweep:25,foil:'super',hl:'slats',T:240,fuel:15},
+  parts:r=>[['Fuselage',r.mBase,'#94a3b8'],['Wing',r.mWing,'#1f6fe0'],['Engines',r.mEng,'#ff5a1f'],['High-lift',r.mFlap,'#7c3aed'],['Fuel',r.mFuel,'#f2b705'],['Payload',r.payload,'#178a4a']],
+  MX:{base:'an A320-size airliner',pl:15000,d0:{S:122,AR:9.5,sweep:25,foil:'super',hl:'flaps',T:240,fuel:16},rows:[['Bigger wing area',d=>({...d,S:d.S*1.3})],['Higher aspect ratio',d=>({...d,AR:d.AR+2})],['More sweep',d=>({...d,sweep:d.sweep+10})],['Thicker aerofoil',d=>({...d,foil:'thick'})],
+   ['Slats + flaps',d=>({...d,hl:'slats'})],['More thrust',d=>({...d,T:d.T*1.3})],['More fuel',d=>({...d,fuel:d.fuel+5})]]},
+  txt:d=>`${fmt(d.S)} m² · AR ${fmt(d.AR,1)} · ${fmt(d.sweep)}° sweep · ${JETM.CLS.airliner.foil[d.foil].n.toLowerCase()} · ${JETM.CLS.airliner.hl[d.hl].n.toLowerCase()} · ${fmt(d.T)} kN · ${fmt(d.fuel)} t fuel`},
+ fighter:{n:'Fighter jet',pu:'t',plMin:0,plMax:10000,plStep:250,plN:'Payload (weapons and pods)',
+  calc:(d,pl)=>fixR(JETM.calc(d,pl,'fighter')),maxFuel:(d,pl)=>JETM.maxFuel({...d,pl},'fighter')/1000,fuelU:'t',
+  REQ:[rq('to','Take-off speed','lift-off speed',-1,120,220,1,'kt'),rq('cruise','Top speed','afterburner, 36 000 ft',1,.8,2.5,.05,'mach'),rq('climb','Climb rate','sea level, afterburner',1,10000,80000,1000,'fpm'),
+   rq('ldg','Landing field','landing roll',-1,400,2000,50,'m'),rq('turn','Manoeuvrability','sustained turn, 15 000 ft',1,6,20,.5,'dps'),rq('roll','Roll rate','at 350 kt',1,60,360,10,'dps'),
+   rq('range','Range','cruise at Mach 0.85',1,300,3000,50,'nm'),rq('span','Wingspan','fits the shelter',-1,7,20,.5,'span')],
+  CTL:[
+   {k:'S',l:'Wing area',t:'r',min:18,max:80,step:1,g:0,h:'A bigger wing: slower take-off and landing and tighter turns. But more drag: lower top speed, and more weight.'},
+   {k:'AR',l:'Aspect ratio',t:'r',min:2,max:6,step:.1,g:0,h:'A longer wing has less induced drag: better turns and range. But the long span rolls slowly and weighs more.'},
+   {k:'sweep',l:'Wing sweep',t:'r',min:0,max:60,step:1,g:0,h:'Sweep delays the shock waves: a higher top speed. But it lowers C<sub>L max</sub> and makes the wing heavier.'},
+   {k:'foil',l:'Aerofoil',t:'s',adv:1,g:0,opts:[['thin','Thin','4 %'],['std','Medium','6 %'],['thick','Thick','9 %']],h:'A thin aerofoil has less wave drag: faster. A thick one lifts more, holds more fuel and is lighter.'},
+   {k:'hl',l:'High-lift',lx:' <span class="note" style="font-weight:500">extra C<sub>L max</sub></span>',t:'s',adv:1,g:0,opts:[['none','None',''],['flaps','Flaps','+0.5'],['slats','+ Slats','+0.8']],h:'Flaps and slats raise C<sub>L max</sub> for take-off and landing. They add weight.'},
+   {k:'T',l:'Thrust',t:'r',min:50,max:300,step:5,g:1,h:'With afterburner. More thrust: faster, better climb and turns. Engines are heavy; two engines appear above 180 kN.'},
+   {k:'fuel',l:'Fuel',t:'r',min:.5,max:14,step:.1,g:1,h:'More fuel: more range. But it is weight: everything else gets worse.'}],
+  groups:['Wing','Engines and fuel'],
+  DEF:{S:30,AR:3.5,sweep:35,foil:'std',hl:'flaps',T:130,fuel:3},
+  parts:r=>[['Fuselage',r.mBase,'#94a3b8'],['Wing',r.mWing,'#1f6fe0'],['Engines',r.mEng,'#ff5a1f'],['High-lift',r.mFlap,'#7c3aed'],['Fuel',r.mFuel,'#f2b705'],['Payload',r.payload,'#178a4a']],
+  MX:{base:'an F-16-size fighter',pl:2000,d0:{S:28,AR:3.2,sweep:40,foil:'std',hl:'flaps',T:130,fuel:3},rows:[['Bigger wing area',d=>({...d,S:d.S*1.3})],['Higher aspect ratio',d=>({...d,AR:d.AR+1})],['More sweep',d=>({...d,sweep:d.sweep+12})],['Thicker aerofoil',d=>({...d,foil:'thick'})],
+   ['Slats + flaps',d=>({...d,hl:'slats'})],['More thrust',d=>({...d,T:d.T*1.3})],['More fuel',d=>({...d,fuel:d.fuel+1.5})]]},
+  txt:d=>`${fmt(d.S)} m² · AR ${fmt(d.AR,1)} · ${fmt(d.sweep)}° sweep · ${JETM.CLS.fighter.foil[d.foil].n.toLowerCase()} · ${JETM.CLS.fighter.hl[d.hl].n.toLowerCase()} · ${fmt(d.T)} kN · ${fmt(d.fuel,1)} t fuel`}};
+for(const c of Object.values(KL)){c.RQ=Object.fromEntries(c.REQ.map(q=>[q.k,q]));
+ c.mx=(()=>{const X=c.MX,r0=c.calc(X.d0,X.pl);return X.rows.map(([n,f])=>{const r1=c.calc(f(X.d0),X.pl);return [n,c.REQ.map(q=>{const a=r0[q.k],z=r1[q.k],g=q.dir*(z-a)/Math.max(Math.abs(a),1e-6);return g>.08?2:g>.015?1:g<-.08?-2:g<-.015?-1:0;})];});})();}
+
+
 /* =========================================================
    MISSIONS
    ========================================================= */
 const PRESETS=[
- {id:'trainer',n:'Flying-school trainer',d:'Docile and easy to land for student pilots, with enough range for cross-country lessons.',pl:180,req:{to:55,cruise:110,climb:700,ldg:200,range:400}},
- {id:'bush',n:'Bush plane',d:'Short, rough mountain strips with a heavy load.',pl:300,req:{to:45,ldg:110,climb:900,range:300}},
- {id:'tourer',n:'Fast tourer',d:'Four people across the country, quickly, to normal airports.',pl:300,req:{cruise:140,range:550,climb:800,ldg:300}},
- {id:'aero',n:'Aerobatic',d:'One pilot: quick rolls, tight turns and a strong climb.',pl:90,req:{roll:60,turn:30,climb:1800,to:70}},
- {id:'all',n:'Do-it-all',d:'The customer wants everything: tiny fields, fast cruise, great climb, agile and long range.',pl:250,req:{to:45,cruise:170,climb:1500,ldg:120,turn:30,roll:80,range:800}}];
+ {id:'trainer',cls:'light',n:'Flying-school trainer',d:'Docile and easy to land for student pilots, with enough range for cross-country lessons.',pl:180,req:{to:52,cruise:115,climb:800,ldg:180,range:500}},
+ {id:'medium',cls:'airliner',n:'Medium-range airliner (A320 / 737)',d:'About 150 passengers between European cities. It must fit a standard airport gate.',pl:15000,req:{to:160,cruise:.78,climb:2500,ldg:900,range:2800,span:36}},
+ {id:'bomber',cls:'fighter',n:'Fighter-bomber',d:'A heavy weapon load, a long way, and still supersonic. Agility comes second.',pl:7000,req:{to:180,cruise:1.8,climb:30000,ldg:1000,range:1600}},
+ {id:'multi',cls:'fighter',n:'Multirole fighter',d:'A light load. It must climb like a rocket, roll fast, out-turn the enemy and still reach the fight.',pl:2000,req:{to:175,cruise:1.9,climb:45000,turn:11,roll:270,range:1000}},
+ {id:'long',cls:'airliner',n:'Long-range airliner (747 / A380)',d:'Over 500 passengers across oceans, non-stop. It must still fit the biggest gates (80 m box).',pl:55000,req:{to:175,cruise:.84,climb:2000,ldg:1000,range:7000,span:80}},
+ {id:'aero',cls:'light',n:'Aerobatic',d:'One pilot: quick rolls, tight turns and a strong climb.',pl:90,req:{roll:60,turn:30,climb:1800,to:70}}];
 const PRE=Object.fromEntries(PRESETS.map(p=>[p.id,p]));
-const REQ=PERF.REQ,RQ=Object.fromEntries(REQ.map(q=>[q.k,q]));
-const normMission=m=>{const b=PRE[m&&m.id]||PRE.all;m=m||b;const req={};for(const q of REQ){const v=m.req&&m.req[q.k];if(v!=null&&isFinite(v))req[q.k]=clamp(+v,q.min,q.max);}
- return {id:m.id||b.id,n:String(m.n||b.n).slice(0,60),d:String(m.d||b.d||'').slice(0,200),pl:clamp(+m.pl||b.pl,60,400),req};};
+const DIR={to:-1,cruise:1,climb:1,ldg:-1,turn:1,roll:1,range:1,span:-1};
+const K=c=>KL[c]||KL.light;
+const snap=(v,q)=>Math.round(v/q.step)*q.step;
+const normMission=m=>{const b=PRE[m&&m.id]||PRESETS[0];m=m||b;const cls=KL[m.cls]?m.cls:PRE[m.id]?b.cls:'light',k=K(cls),req={};
+ for(const q of k.REQ){const v=m.req&&m.req[q.k];if(v!=null&&isFinite(v))req[q.k]=clamp(+v,q.min,q.max);}
+ const pl=m.pl!=null&&isFinite(m.pl)?+m.pl:b.cls===cls?b.pl:k.plMin;
+ return {id:m.id||b.id,cls,n:String(m.n||b.n).slice(0,60),d:String(m.d??b.d??'').slice(0,200),pl:clamp(pl,k.plMin,k.plMax),req};};
 
 /* =========================================================
    STATE
    ========================================================= */
-const DEF={S:16,AR:7.5,foil:'std',flap:'plain',P:180,fuel:150,gear:'fixed'};
-const CTL=[
- {k:'S',l:'Wing area',t:'r',min:8,max:30,step:.5,h:'A bigger wing lowers the stall speed: slower take-off, shorter landing, tighter turns. But it adds drag and weight: slower cruise.'},
- {k:'AR',l:'Aspect ratio',t:'r',min:5,max:14,step:.5,h:'A long, slender wing has less induced drag: better climb and range. But the long span rolls slowly, weighs more and is weaker in tight turns.'},
- {k:'foil',l:'Aerofoil',t:'s',opts:[['thin','Thin','9 %'],['std','Medium','13 %'],['thick','Thick','18 %']],h:'Thick: higher C<sub>L max</sub>, room for fuel and a lighter structure. Thin: less drag, faster cruise.'},
- {k:'flap',l:'Flaps',lx:' <span class="note" style="font-weight:500">extra C<sub>L max</sub> for landing</span>',t:'s',opts:[['none','None',''],['plain','Plain','+0.45'],['slotted','Slotted','+0.9']],h:'Flaps raise C<sub>L max</sub> for take-off and landing. They add weight (and slotted ones some drag) and do nothing in cruise.'},
- {k:'P',l:'Engine power',t:'r',min:80,max:350,step:10,h:'More power: faster cruise and better climb. A bigger engine is heavier and burns more fuel per hour.'},
- {k:'fuel',l:'Fuel',t:'r',min:20,max:480,step:5,h:'More fuel: more range. But fuel is weight, so everything else gets a little worse. The tanks are inside the wing.'},
- {k:'gear',l:'Landing gear',t:'s',opts:[['fixed','Fixed',''],['retract','Retractable','']],h:'Retractable gear removes a lot of parasite drag: faster cruise and more range. It is heavier.'}];
-const DEFS={phase:'design',round:1,mission:PRE.all,show:null};
+const DEFS={phase:'design',round:1,mission:PRE.trainer,show:null};
 const COLS=[['Orange','#ff5a1f'],['Blue','#1f6fe0'],['Red','#d62828'],['Green','#178a4a'],['Purple','#7c3aed'],['Yellow','#f2b705'],['Teal','#0891b2'],['Pink','#db2777'],['Black','#26303f']];
 const DEFLOOK={c:0,w:'low',t:'std',g:'tri'};
 function normLook(l){l=l||{};return {c:Number.isInteger(l.c)&&l.c>=0&&l.c<COLS.length?l.c:0,w:l.w==='high'?'high':'low',t:l.t==='T'?'T':'std',g:l.g==='tail'?'tail':'tri'};}
-function normDesign(d){d=d||{};const o={};for(const c of CTL){const v=d[c.k];if(c.t==='r')o[c.k]=isFinite(v)?clamp(+v,c.min,c.max):DEF[c.k];else o[c.k]=c.opts.some(x=>x[0]===v)?v:DEF[c.k];}
- o.fuel=Math.min(o.fuel,PERF.maxFuel(o));return o;}
+function normDesign(d,c,pl){const k=K(c);d=d||{};const o={};
+ for(const ct of k.CTL){const v=d[ct.k];if(ct.t==='r')o[ct.k]=typeof v==='number'&&isFinite(v)?clamp(v,ct.min,ct.max):k.DEF[ct.k];else o[ct.k]=ct.opts.some(x=>x[0]===v)?v:k.DEF[ct.k];}
+ o.fuel=Math.min(o.fuel,k.maxFuel(o,pl||0));return o;}
 const ST={look:normLook(LS.get('look',null)),db:null,me:null,owner:false,solo:true,session:{...DEFS},pilots:new Map(),mine:null,view:'pilot',callsign:LS.get('callsign',''),
- sessionLoaded:false,pilotsLoaded:false,units:LS.get('units','kt'),soloMission:LS.get('soloMission','all'),draft:null,draftDirty:false};
-let D=normDesign(LS.get('d',DEF));
+ sessionLoaded:false,pilotsLoaded:false,units:LS.get('units','kt'),soloMission:LS.get('soloMission','trainer'),draft:null,draftDirty:false,
+ adv:LS.get('adv',false),designs:LS.get('ds',{})||{}};
+let CUR=null,D=null;
 
 /* units */
 const U=()=>ST.units;
@@ -550,91 +683,117 @@ function uq(u,v,html=true){const sm=t=>html?` <small>${t}</small>`:' '+t;
  if(!isFinite(v))return '–';
  switch(u){
   case 'kt':return U()==='kt'?fmt(v)+sm('kt'):fmt(v*PERF.KT,1)+sm('m/s');
-  case 'fpm':return U()==='kt'?fmt(Math.round(v/10)*10)+sm('ft/min'):fmt(v*PERF.FT/60,1)+sm('m/s');
+  case 'fpm':return U()==='kt'?fmt(Math.round(v/(v>9000?100:10))*(v>9000?100:10))+sm('ft/min'):fmt(v*PERF.FT/60,v>2000?0:1)+sm('m/s');
   case 'nm':return U()==='kt'?fmt(Math.round(v/5)*5)+sm('nm'):fmt(Math.round(v*1.852/5)*5)+sm('km');
   case 'm':return fmt(Math.round(v/5)*5)+sm('m');
+  case 'span':return fmt(v,1)+sm('m');
+  case 'mach':return (html?'<small>M</small> ':'M ')+fmt(v,2);
   case 'dps':return fmt(v)+sm('°/s');
   case 'hp':return U()==='kt'?fmt(v)+sm('hp'):fmt(v*.7457)+sm('kW');
+  case 'kN':return fmt(v)+sm('kN');
   case 'L':return fmt(v)+sm('L');
-  case 'm2':return fmt(v,1)+sm('m²');
+  case 't':return fmt(v,v<20?1:0)+sm('t');
+  case 'm2':return fmt(v,v<100?1:0)+sm('m²');
   case 'kg':return fmt(v)+sm('kg');}
  return fmt(v);}
-const rqVal=(k,v,h=true)=>uq(RQ[k].u,v,h);
-const ctlVal=(c,v,d=D)=>c.k==='S'?uq('m2',v):c.k==='AR'?fmt(v,1)+` <small>span ${fmt(Math.sqrt(v*d.S),1)} m</small>`:c.k==='P'?uq('hp',v):c.k==='fuel'?uq('L',v)+` <small>max ${fmt(PERF.maxFuel(d))} L</small>`:'';
+const rqVal=(k,v,h=true,c=mission().cls)=>uq(K(c).RQ[k].u,v,h);
+const massTxt=(v,c,h=true)=>K(c).pu==='t'?uq('t',v/1000,h):uq('kg',v,h);
+const plTxt=m=>massTxt(m.pl,m.cls,false);
+const nEng=(c,T)=>c==='airliner'?(T>600?4:2):c==='fighter'?(T>180?2:1):1;
+function ctlVal(ct,v,d=D,c=CUR){switch(ct.k){
+ case 'S':return uq('m2',v);
+ case 'AR':return fmt(v,1)+` <small>span ${fmt(Math.sqrt(v*d.S),1)} m</small>`;
+ case 'sweep':return fmt(v)+'<small>°</small>';
+ case 'P':return uq('hp',v);
+ case 'T':{const n=nEng(c,v);return uq('kN',v)+` <small>${n} engine${n>1?'s':''}</small>`;}
+ case 'fuel':{const k=K(c),mx=k.maxFuel(d,mission().pl);return k.fuelU==='L'?uq('L',v)+` <small>max ${fmt(mx)} L</small>`:fmt(v,c==='fighter'?1:0)+` <small>t · max ${fmt(mx,c==='fighter'?1:0)} t</small>`;}}
+ return '';}
 
 /* the mission and the design shown on this screen */
 const hostView=()=>ST.owner&&!ST.solo&&ST.view!=='pilot';
-function mission(){return ST.solo?normMission(PRE[ST.soloMission]||PRE.all):normMission(ST.session.mission);}
-const meets=(k,v,t)=>RQ[k].dir>0?v>=t:v<=t;
-function evaluate(d,m){const r=PERF.calc(d,m.pl),ks=Object.keys(m.req),met=ks.filter(k=>meets(k,r[k],m.req[k]));
- const score=ks.reduce((a,k)=>{const v=r[k],t=m.req[k];const x=RQ[k].dir>0?v/t:(v>0?t/v:0);return a+clamp(isFinite(x)?x:0,0,1.2);},0);
+function mission(){return ST.solo?normMission(PRE[ST.soloMission]||PRESETS[0]):normMission(ST.session.mission);}
+const meets=(k,v,t)=>DIR[k]>0?v>=t:v<=t;
+function evaluate(d,m){const r=K(m.cls).calc(d,m.pl),ks=K(m.cls).REQ.map(q=>q.k).filter(k=>m.req[k]!=null),met=ks.filter(k=>meets(k,r[k],m.req[k]));
+ const score=ks.reduce((a,k)=>{const v=r[k],t=m.req[k];const x=DIR[k]>0?v/t:(v>0?t/v:0);return a+clamp(isFinite(x)?x:0,0,1.2);},0);
  return {r,ks,met,n:met.length,N:ks.length,score};}
 function submitted(p,m){const s=p&&p.sub;return s&&s.round===ST.session.round&&s.mkey===missionKey(m)?s:null;}
-const missionKey=m=>m.id+':'+m.pl+':'+Object.entries(m.req).map(e=>e.join('=')).join(',');
+const missionKey=m=>m.cls+':'+m.id+':'+m.pl+':'+Object.entries(m.req).map(e=>e.join('=')).join(',');
 function board(){const m=mission(),r=ST.session.round;
- return [...ST.pilots].map(([id,p])=>({id,p,s:submitted(p,m)})).filter(x=>x.p.round===r&&x.s).map(x=>({...x,e:evaluate(normDesign(x.s.d),m)}))
+ return [...ST.pilots].map(([id,p])=>({id,p,s:submitted(p,m)})).filter(x=>x.p.round===r&&x.s).map(x=>({...x,e:evaluate(normDesign(x.s.d,m.cls,m.pl),m)}))
   .sort((a,b)=>b.e.n-a.e.n||b.e.score-a.e.score||a.s.at-b.s.at);}
 function shownEntry(){const b=board();return b.find(x=>x.id===ST.session.show)||null;}
-function shownDesign(){if(hostView()){const sh=shownEntry();return sh?{d:normDesign(sh.s.d),look:normLook(sh.p.look),name:sh.p.callsign}:{d:{...DEF},look:DEFLOOK,name:''};}
+function shownDesign(){const m=mission();if(hostView()){const sh=shownEntry();return sh?{d:normDesign(sh.s.d,m.cls,m.pl),look:normLook(sh.p.look),name:sh.p.callsign}:{d:normDesign(null,m.cls,m.pl),look:DEFLOOK,name:''};}
  return {d:D,look:ST.look,name:ST.callsign};}
 
 /* =========================================================
-   CONTROLS
+   CONTROLS (rebuilt when the mission changes aircraft class)
    ========================================================= */
-$('#ctls').innerHTML=`<div class="grp">Wing</div>`+CTL.filter(c=>['S','AR','foil','flap'].includes(c.k)).map(ctlHTML).join('')+`<div class="grp">Engine, fuel and gear</div>`+CTL.filter(c=>['P','fuel','gear'].includes(c.k)).map(ctlHTML).join('');
-function ctlHTML(c){if(c.t==='r')return `<div class="ctl" id="w_${c.k}"><label for="c_${c.k}">${c.l}</label><output id="o_${c.k}"></output><input type="range" id="c_${c.k}" min="${c.min}" max="${c.max}" step="${c.step}"></div>`;
- return `<div class="ctl" id="w_${c.k}"><span class="lb">${c.l}${c.lx||''}</span><span></span><div class="sg ${c.opts.length===2?'two':''}" role="group" aria-label="${c.l}">${c.opts.map(o=>`<button type="button" data-k="${c.k}" data-v="${o[0]}">${o[1]}${o[2]?`<small>${o[2]}</small>`:''}</button>`).join('')}</div></div>`;}
+const ctlOf=k=>K(CUR).CTL.find(c=>c.k===k);
+function ctlHTML(c){const a=c.adv?' adv':'';if(c.t==='r')return `<div class="ctl${a}" id="w_${c.k}"><label for="c_${c.k}">${c.l}</label><output id="o_${c.k}"></output><input type="range" id="c_${c.k}" data-r="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}"></div>`;
+ return `<div class="ctl${a}" id="w_${c.k}"><span class="lb">${c.l}${c.lx||''}</span><span></span><div class="sg ${c.opts.length===2?'two':''}" role="group" aria-label="${c.l}">${c.opts.map(o=>`<button type="button" data-k="${c.k}" data-v="${o[0]}">${o[1]}${o[2]?`<small>${o[2]}</small>`:''}</button>`).join('')}</div></div>`;}
+function buildCtls(){const k=K(CUR);
+ $('#ctls').innerHTML=k.groups.map((g,i)=>(i?`<div class="grp">${g}</div>`:'')+k.CTL.filter(c=>c.g===i).map(ctlHTML).join('')).join('');
+ $('#clsName').textContent=k.groups[0];}
+/* switch the design on this iPad to the class the mission asks for (one design kept per class) */
+function ensureClass(){const m=mission();if(CUR===m.cls)return;
+ if(CUR&&D)ST.designs[CUR]={...D};CUR=m.cls;D=normDesign(ST.designs[CUR],CUR,m.pl);ST.designs[CUR]={...D};LS.set('ds',ST.designs);buildCtls();before=null;$('#hint').innerHTML=HINT0;$('#hint').title='';}
+function saveD(){ST.designs[CUR]={...D};LS.set('ds',ST.designs);}
 const HINT0='Change one thing at a time: the list shows what got better <span class="up">▲</span> and what got worse <span class="dn">▼</span>.';
 $('#hint').innerHTML=HINT0;
 let before=null;
-function setD(k,v){if(hostView())return;if(!before)before={...D};D[k]=v;D=normDesign(D);LS.set('d',D);syncCtl();showDelta(CTL.find(c=>c.k===k));}
-for(const c of CTL.filter(c=>c.t==='r')){const el=$('#c_'+c.k);
- el.addEventListener('pointerdown',()=>{before={...D};});
- el.addEventListener('input',()=>{if(!before)before={...D};setD(c.k,+el.value);});
- el.addEventListener('change',()=>{before=null;});}
+function setD(k,v){if(hostView())return;if(!before)before={...D};D[k]=v;D=normDesign(D,CUR,mission().pl);saveD();syncCtl();showDelta(ctlOf(k));}
+$('#ctls').addEventListener('pointerdown',e=>{if(e.target.dataset&&e.target.dataset.r)before={...D};});
+$('#ctls').addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.r;if(!k)return;if(!before)before={...D};setD(k,+e.target.value);});
+$('#ctls').addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.r)before=null;});
 $('#ctls').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;before={...D};setD(b.dataset.k,b.dataset.v);before=null;});
+/* simple / advanced */
+function setMode(adv){ST.adv=adv;LS.set('adv',adv);$('.pv').classList.toggle('simple',!adv);$$('#modeSg [data-mode]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.mode==='adv')===adv));renderPerf();}
+$('#modeSg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode==='adv');});
 function showDelta(c){
- const m=mission(),b=before||D;if(!c)return;const r0=PERF.calc(b,m.pl),r1=PERF.calc(D,m.pl);
- const ks=Object.keys(m.req).length?Object.keys(m.req):REQ.map(q=>q.k),out=[];
- for(const k of REQ.map(q=>q.k)){if(!ks.includes(k))continue;const q=RQ[k],a=r0[k],z=r1[k];if(!isFinite(a)||!isFinite(z))continue;
+ const m=mission(),k=K(CUR),b=before||D;if(!c)return;const r0=k.calc(b,m.pl),r1=k.calc(D,m.pl);
+ const ks=Object.keys(m.req).length?Object.keys(m.req):RK,out=[];
+ for(const q of k.REQ){if(!ks.includes(q.k))continue;const a=r0[q.k],z=r1[q.k];if(!isFinite(a)||!isFinite(z))continue;
   const g=q.dir*(z-a)/Math.max(Math.abs(a),1e-6);if(Math.abs(g)<.004)continue;
   out.push(`<span class="${g>0?'up':'dn'}">${g>0?'▲':'▼'} ${q.n}</span>`);}
  $('#hint').innerHTML=`<b>${c.l}:</b> `+(out.length?out.join(''):'no visible change to the mission.');$('#hint').title=c.h.replace(/<[^>]+>/g,'');}
 function syncCtl(){
- const {d}=shownDesign(),lk=hostView();
- for(const c of CTL){const w=$('#w_'+c.k);w.classList.toggle('lock',lk);
-  if(c.t==='r'){const el=$('#c_'+c.k);if(c.k==='fuel')el.max=PERF.maxFuel(d);if(document.activeElement!==el||lk)el.value=d[c.k];el.disabled=lk;$('#o_'+c.k).innerHTML=ctlVal(c,d[c.k],d);}
+ ensureClass();
+ const m=mission(),{d}=shownDesign(),lk=hostView(),k=K(CUR);
+ for(const c of k.CTL){const w=$('#w_'+c.k);if(!w)continue;w.classList.toggle('lock',lk);
+  if(c.t==='r'){const el=$('#c_'+c.k);if(c.k==='fuel')el.max=k.maxFuel(d,m.pl);if(document.activeElement!==el||lk)el.value=d[c.k];el.disabled=lk;$('#o_'+c.k).innerHTML=ctlVal(c,d[c.k],d);}
   else $$(`#w_${c.k} [data-v]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===d[c.k]));}
- if(R3)R3.design(d);
+ if(R3)R3.design(d,m);
  renderPerf();
 }
 
 /* =========================================================
    MISSION CARD, RADAR AND NUMBERS
    ========================================================= */
-function rqRows(e,m,ext){
- const rows=REQ.filter(q=>m.req[q.k]!=null).map(q=>{const v=e.r[q.k],t=m.req[q.k],ok=meets(q.k,v,t);
+function rqRows(e,m,ext){const k=K(m.cls);
+ const rows=k.REQ.filter(q=>m.req[q.k]!=null).map(q=>{const v=e.r[q.k],t=m.req[q.k],ok=meets(q.k,v,t);
   const g=x=>clamp(q.dir>0?(x-q.min)/(q.max-q.min):(q.max-x)/(q.max-q.min),0,1);
-  return `<span class="ic ${ok?'ok':'bad'}">${ok?'✓':'✗'}</span><span class="nm">${q.n}<small>${q.s}</small></span><span class="tg">${q.dir>0?'≥':'≤'} ${rqVal(q.k,t,false)}</span><span class="yv ${ok?'ok':'bad'}">${rqVal(q.k,v)}</span><span class="mb"><i style="width:${g(isFinite(v)?v:q.dir>0?q.min:q.max)*100}%;background:${ok?'var(--ok)':'var(--bad)'}"></i><s style="left:calc(${g(t)*100}% - 1px)"></s></span>`;}).join('');
+  return `<span class="ic ${ok?'ok':'bad'}">${ok?'✓':'✗'}</span><span class="nm">${q.n}<small>${q.s}</small></span><span class="tg">${q.dir>0?'≥':'≤'} ${rqVal(q.k,t,false,m.cls)}</span><span class="yv ${ok?'ok':'bad'}">${rqVal(q.k,v,true,m.cls)}</span><span class="mb"><i style="width:${g(isFinite(v)?v:q.dir>0?q.min:q.max)*100}%;background:${ok?'var(--ok)':'var(--bad)'}"></i><s style="left:calc(${g(t)*100}% - 1px)"></s></span>`;}).join('');
  return `<div class="rqs"><span></span><span class="h">Requirement</span><span class="h" style="text-align:end">Target</span><span class="h" style="text-align:end">${ext||'Yours'}</span><span class="h">Better →</span>${rows}</div>`;}
 function renderPerf(){
- const m=mission(),{d}=shownDesign(),e=evaluate(d,m),r=e.r;
+ const m=mission(),{d}=shownDesign(),e=evaluate(d,m),r=e.r,c=m.cls;
  const bd=$('#badge');$('#bdN').textContent=e.N?`${e.n}/${e.N}`:'–';$('#bdT').innerHTML=e.N?'requirements<br>met':'no mission';
  bd.className='ov '+(e.N&&e.n===e.N?'all':e.N&&e.n===0?'none':'')+(hostView()&&!shownEntry()?' hidden':'');
  drawRadar(e,m);
- const parts=[['Airframe',r.mBase,'#94a3b8'],['Wing',r.mWing,'#1f6fe0'],['Engine',r.mEng,'#ff5a1f'],['Gear & flaps',r.mGear+r.mFlap,'#7c3aed'],['Fuel',r.mFuel,'#f2b705'],['Payload',r.payload,'#178a4a']];
- $('#mass').innerHTML=`<div class="tline" style="justify-content:space-between;margin-top:2px"><b style="font-size:14px">Mass ${fmt(r.m)} kg</b><span class="note">wing loading ${U()==='kt'?fmt(r.WS)+' kg/m²':fmt(r.WS*PERF.G)+' N/m²'}</span></div>
+ const parts=K(c).parts(r);
+ $('#mass').innerHTML=`<div class="tline" style="justify-content:space-between;margin-top:2px"><b style="font-size:14px">Mass ${massTxt(r.m,c,false)}</b><span class="note">wing loading ${U()==='kt'?fmt(r.WS)+' kg/m²':fmt(r.WS*PERF.G)+' N/m²'}</span></div>
   <div class="mbar">${parts.map(p=>`<i style="width:${p[1]/r.m*100}%;background:${p[2]}" title="${p[0]}"></i>`).join('')}</div>
-  <div class="mleg">${parts.map(p=>`<span style="--c:${p[2]}">${p[0]} ${fmt(p[1])}</span>`).join('')}</div>
+  <div class="mleg">${parts.filter(p=>p[1]>0).map(p=>`<span style="--c:${p[2]}">${p[0]} ${massTxt(p[1],c,false)}</span>`).join('')}</div>
   <div class="kv"><div><div class="k">Span</div><div class="v">${fmt(r.b,1)} <small>m</small></div></div><div><div class="k">Stall (clean)</div><div class="v">${uq('kt',r.Vs1/PERF.KT)}</div></div><div><div class="k">Take-off run</div><div class="v">${isFinite(r.tod)?uq('m',r.tod):'no take-off'}</div></div></div>`;
  renderTask();
 }
 let radarHit=null;
 function cssv(v){const p=cssv.p||(cssv.p=Object.assign(document.body.appendChild(document.createElement('i')),{hidden:true}));p.style.color=`var(${v})`;return getComputedStyle(p).color;}
+const SHORT={to:'Take-off',cruise:'Cruise',climb:'Climb',ldg:'Landing',turn:'Turn',roll:'Roll',range:'Range',span:'Span'};
+const shortN=(k,c)=>k==='cruise'&&c==='fighter'?'Top speed':SHORT[k];
 function drawRadar(e,m){
  const cv=$('#radar'),dpr=Math.min(devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
  cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
- const n=REQ.length,cx=W/2,cy=H/2+4,R=Math.min(W*.3,H/2-22),ang=i=>-Math.PI/2+i*2*Math.PI/n;
+ const REQ=K(m.cls).REQ,n=REQ.length,cx=W/2,cy=H/2+4,R=Math.min(W*.3,H/2-22),ang=i=>-Math.PI/2+i*2*Math.PI/n;
  const g=(q,x)=>clamp(q.dir>0?(x-q.min)/(q.max-q.min):(q.max-x)/(q.max-q.min),0,1.04);
  const P=(i,f)=>[cx+Math.cos(ang(i))*R*f,cy+Math.sin(ang(i))*R*f];
  c.strokeStyle=cssv('--line');c.lineWidth=1;
@@ -643,42 +802,37 @@ function drawRadar(e,m){
  /* yours */
  const col=cssv('--acc');c.beginPath();REQ.forEach((q,i)=>{const v=e.r[q.k];const p=P(i,g(q,isFinite(v)?v:q.dir>0?q.min:q.max));i?c.lineTo(...p):c.moveTo(...p);});c.closePath();
  c.fillStyle=col.replace('rgb(','rgba(').replace(')',',.22)');c.fill();c.strokeStyle=col;c.lineWidth=2.2;c.stroke();
- /* targets: dashed line through the required axes, a tick on each */
+ /* targets: dashed line through the required axes, a dot on each */
  const ink=cssv('--ink'),ok=cssv('--ok'),bad=cssv('--bad'),mute=cssv('--mute');
  const tg=REQ.map((q,i)=>m.req[q.k]!=null?[i,g(q,m.req[q.k])]:null).filter(Boolean);
  if(tg.length>1){c.setLineDash([4,4]);c.strokeStyle=ink;c.lineWidth=1.3;c.beginPath();tg.forEach(([i,f],k)=>{const p=P(i,f);k?c.lineTo(...p):c.moveTo(...p);});if(tg.length>2)c.closePath();c.stroke();c.setLineDash([]);}
  for(const [i,f] of tg){const q=REQ[i],okk=meets(q.k,e.r[q.k],m.req[q.k]);const p=P(i,f);c.fillStyle=okk?ok:bad;c.beginPath();c.arc(p[0],p[1],4.2,0,7);c.fill();}
  /* labels */
  c.font='600 11.5px Barlow, sans-serif';c.textBaseline='middle';
- const short={to:'Take-off',cruise:'Cruise',climb:'Climb',ldg:'Landing',turn:'Turn',roll:'Roll',range:'Range'};
  REQ.forEach((q,i)=>{const a=ang(i),p=P(i,1.13),inM=m.req[q.k]!=null,okk=inM&&meets(q.k,e.r[q.k],m.req[q.k]);
   c.textAlign=Math.abs(Math.cos(a))<.25?'center':Math.cos(a)>0?'left':'right';c.fillStyle=inM?(okk?ok:bad):mute;
-  c.fillText((inM?(okk?'✓ ':'✗ '):'')+short[q.k],p[0],p[1]);});
+  c.fillText((inM?(okk?'✓ ':'✗ '):'')+shortN(q.k,m.cls),p[0],p[1]);});
 }
 new ResizeObserver(()=>renderPerf()).observe($('#radar'));
 
-/* trade-off matrix, worked out with the model itself */
-const MXROWS=[['Bigger wing area',d=>({...d,S:d.S*1.3})],['Higher aspect ratio',d=>({...d,AR:d.AR+3})],['Thicker aerofoil',d=>({...d,foil:'thick'})],['Slotted flaps',d=>({...d,flap:'slotted'})],
- ['More power',d=>({...d,P:d.P+80})],['More fuel',d=>({...d,fuel:d.fuel+70})],['Retractable gear',d=>({...d,gear:'retract'})]];
-function matrix(){const d0={S:16,AR:7.5,foil:'std',flap:'plain',P:180,fuel:110,gear:'fixed'},r0=PERF.calc(d0,200);
- return MXROWS.map(([n,f])=>{const r1=PERF.calc(f(d0),200);return [n,REQ.map(q=>{const a=r0[q.k],z=r1[q.k],g=q.dir*(z-a)/Math.abs(a);return g>.08?2:g>.015?1:g<-.08?-2:g<-.015?-1:0;})];});}
-const MX=matrix();
-function mxHTML(m){const short={to:'Take-off speed',cruise:'Cruise',climb:'Climb',ldg:'Landing field',turn:'Turn',roll:'Roll',range:'Range'};
- return `<table class="mx"><thead><tr><th></th>${REQ.map(q=>`<th class="${m&&m.req[q.k]!=null?'in':''}">${short[q.k]}</th>`).join('')}</tr></thead><tbody>${MX.map(([n,v])=>`<tr><td>${n}</td>${v.map(x=>`<td class="${['m2','m1','z','p1','p2'][x+2]}">${['▼▼','▼','·','▲','▲▲'][x+2]}</td>`).join('')}</tr>`).join('')}</tbody></table>`;}
+/* trade-off matrix, worked out with the model itself (one per aircraft class) */
+function mxHTML(m){const k=K(m.cls),LONG={to:'Take-off speed',cruise:m.cls==='fighter'?'Top speed':'Cruise',climb:'Climb',ldg:'Landing field',turn:'Turn',roll:'Roll',range:'Range',span:'Span'};
+ return `<table class="mx"><thead><tr><th></th>${k.REQ.map(q=>`<th class="${m.req[q.k]!=null?'in':''}">${LONG[q.k]}</th>`).join('')}</tr></thead><tbody>${k.mx.map(([n,v])=>`<tr><td>${n}</td>${v.map(x=>`<td class="${['m2','m1','z','p1','p2'][x+2]}">${['▼▼','▼','·','▲','▲▲'][x+2]}</td>`).join('')}</tr>`).join('')}</tbody></table>`;}
 
+function missionOpts(sel){return Object.keys(KL).map(c=>`<optgroup label="${K(c).n}">${PRESETS.filter(p=>p.cls===c).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.n)}</option>`).join('')}</optgroup>`).join('');}
 function renderTask(){
  $('.pv').classList.toggle('deb',!ST.solo&&ST.session.phase==='debrief'&&!hostView());
  const el=$('#task'),m=mission(),{d}=shownDesign(),e=evaluate(d,m),ph=ST.solo?'design':ST.session.phase;
  const mine=ST.mine&&ST.mine.round===ST.session.round?ST.mine:null,sub=submitted(mine,m);
- const head=`<div class="tline" style="justify-content:space-between"><h3>${ph==='debrief'?'Debrief: ':'Mission: '}${esc(m.n)}</h3><span class="tline">${ST.solo?`<select id="soloSel" aria-label="Mission" style="min-height:36px;padding:2px 8px;font-size:14px">${PRESETS.map(p=>`<option value="${p.id}" ${p.id===m.id?'selected':''}>${esc(p.n)}</option>`).join('')}</select>`:''}<span class="fix">Payload ${fmt(m.pl)} kg</span>${!ST.solo&&ph==='design'?'<button type="button" class="pri" id="submit" style="min-height:36px;padding:4px 12px">Submit design</button>':''}</span></div>`;
+ const head=`<div class="tline" style="justify-content:space-between"><h3>${ph==='debrief'?'Debrief: ':'Mission: '}${esc(m.n)}</h3><span class="tline">${ST.solo?`<select id="soloSel" aria-label="Mission" style="min-height:36px;padding:2px 8px;font-size:14px">${missionOpts(m.id)}</select>`:''}<span class="fix">${K(m.cls).n} · payload ${plTxt(m)}</span>${!ST.solo&&ph==='design'?'<button type="button" class="pri" id="submit" style="min-height:36px;padding:4px 12px">Submit design</button>':''}</span></div>`;
  if(ph==='debrief'&&!hostView()){const b=board(),best=b.length?b[0].e.n:0,all=b.filter(x=>x.e.n===x.e.N).length;
-  el.innerHTML=head+`<div style="font-size:14.5px;margin:2px 0 6px">${sub?`Your submitted design met <b>${evaluate(normDesign(sub.d),m).n} of ${e.N}</b>. `:''}${b.length?`Best in the class: <b>${best} of ${e.N}</b>${all?'':'. Nobody met them all'}. `:''}Every change helps some requirements and hurts others:</div>${mxHTML(m)}`;return;}
+  el.innerHTML=head+`<div style="font-size:14.5px;margin:2px 0 6px">${sub?`Your submitted design met <b>${evaluate(normDesign(sub.d,m.cls,m.pl),m).n} of ${e.N}</b>. `:''}${b.length?`Best in the class: <b>${best} of ${e.N}</b>${all?'':'. Nobody met them all'}. `:''}Every change helps some requirements and hurts others:</div>${mxHTML(m)}`;return;}
  el.innerHTML=head+`<div class="note" style="margin-top:1px">${esc(m.d)}</div>`+(e.N?rqRows(e,m):'<p class="note">No requirements set.</p>')+
-  (ST.solo||hostView()?'':`<div class="res ${sub?'ok':''}">${sub?`✓ Submitted: ${evaluate(normDesign(sub.d),m).n} of ${e.N} met. You can keep improving and submit again.`:'Meet as many requirements as you can, then submit. You can submit again.'}</div>`);
+  (ST.solo||hostView()?'':`<div class="res ${sub?'ok':''}">${sub?`✓ Submitted: ${evaluate(normDesign(sub.d,m.cls,m.pl),m).n} of ${e.N} met. You can keep improving and submit again.`:'Meet as many requirements as you can, then submit. You can submit again.'}</div>`);
  const sb=$('#submit');if(sb)sb.onclick=submitDesign;
- const ss=$('#soloSel');if(ss)ss.onchange=()=>{ST.soloMission=ss.value;LS.set('soloMission',ss.value);syncCtl();R3&&R3.field(mission());};
+ const ss=$('#soloSel');if(ss)ss.onchange=()=>{ST.soloMission=ss.value;LS.set('soloMission',ss.value);if(R3)R3.stop();syncCtl();R3&&R3.field(mission());};
 }
-function submitDesign(){const m=mission();saveMine({sub:{d:{...D},round:ST.session.round,mkey:missionKey(m),at:Date.now()}});renderTask();if(R3)R3.fly(D,mission(),false);}
+function submitDesign(){const m=mission();saveMine({sub:{d:{...D},round:ST.session.round,mkey:missionKey(m),at:Date.now()}});renderTask();if(R3)R3.fly(D,m,false);}
 
 /* =========================================================
    3D: the aircraft on an airfield, and the mission flight
@@ -711,19 +865,24 @@ function initR3(){
  for(let i=0;i<220;i++){g.fillStyle=rnd()<.5?'#3d6b2a':'#4a7a30';g.beginPath();g.arc(rnd()*1024,rnd()*1024,3+rnd()*6,0,7);g.fill();}
  const gt=new THREE.CanvasTexture(gc);gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(14,14);gt.anisotropy=renderer.capabilities.getMaxAnisotropy();gt.encoding=THREE.sRGBEncoding;
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(16000,16000),new THREE.MeshLambertMaterial({map:gt}));ground.rotation.x=-Math.PI/2;scene.add(ground);
- /* the airfield: a grass strip around a 1 400 m runway, threshold at x = 0 */
- const RW0=-60,RW1=1340,RWW=22;
- const strip=new THREE.Mesh(new THREE.PlaneGeometry(RW1-RW0+120,90),new THREE.MeshLambertMaterial({color:0x7fae52}));strip.rotation.x=-Math.PI/2;strip.position.set((RW0+RW1)/2,.03,0);scene.add(strip);
- const rc=document.createElement('canvas');rc.width=4096;rc.height=64;const r2=rc.getContext('2d');const px=x=>(x-RW0)/(RW1-RW0)*4096;
- r2.fillStyle='#5b6068';r2.fillRect(0,0,4096,64);
- for(let i=0;i<900;i++){r2.fillStyle=`rgba(${i%2?255:0},${i%2?255:0},${i%2?255:0},.05)`;r2.fillRect(Math.random()*4096,Math.random()*64,3,2);}
- r2.fillStyle='#f4f4f0';for(let x=40;x<RW1-60;x+=30)r2.fillRect(px(x),30,px(x+15)-px(x),4);
- for(const x0 of [0,RW1-RW0-80]){for(let k=0;k<8;k++){r2.fillRect(px(RW0+x0+8),4+k*7.4,px(RW0+x0+38)-px(RW0+x0+8),4);}}
- r2.fillRect(px(0)-2,2,4,60);
- const rt=new THREE.CanvasTexture(rc);rt.anisotropy=renderer.capabilities.getMaxAnisotropy();rt.encoding=THREE.sRGBEncoding;
- const runway=new THREE.Mesh(new THREE.PlaneGeometry(RW1-RW0,RWW),new THREE.MeshLambertMaterial({map:rt}));runway.rotation.x=-Math.PI/2;runway.position.set((RW0+RW1)/2,.06,0);scene.add(runway);
- for(let x=100;x<=1300;x+=100){const s=labelSprite(x+' m','#0d2a5c','rgba(255,255,255,.88)',2.2);s.position.set(x,1.6,-RWW/2-5);scene.add(s);
-  const post=new THREE.Mesh(new THREE.BoxGeometry(.15,1.2,.15),new THREE.MeshLambertMaterial({color:0xffffff}));post.position.set(x,.6,-RWW/2-5);scene.add(post);}
+ /* the airfield: a grass strip around the runway, threshold at x = 0 (1 400 m for light aircraft, 3 600 m for jets) */
+ let RW0=-60,RW1=1340,RWW=22,rwBig=null;const rwG=new THREE.Group();scene.add(rwG);
+ function setRunway(big){if(big===rwBig)return;rwBig=big;
+  rwG.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});while(rwG.children.length)rwG.remove(rwG.children[0]);
+  RW1=big?3540:1340;RWW=big?45:22;const step=big?500:100,hs=big?5:2.2;
+  const strip=new THREE.Mesh(new THREE.PlaneGeometry(RW1-RW0+120,RWW*4),new THREE.MeshLambertMaterial({color:0x7fae52}));strip.rotation.x=-Math.PI/2;strip.position.set((RW0+RW1)/2,.03,0);rwG.add(strip);
+  const rc=document.createElement('canvas');rc.width=4096;rc.height=64;const r2=rc.getContext('2d');const px=x=>(x-RW0)/(RW1-RW0)*4096;
+  r2.fillStyle='#5b6068';r2.fillRect(0,0,4096,64);
+  for(let i=0;i<900;i++){r2.fillStyle=`rgba(${i%2?255:0},${i%2?255:0},${i%2?255:0},.05)`;r2.fillRect(Math.random()*4096,Math.random()*64,3,2);}
+  r2.fillStyle='#f4f4f0';const dl=big?40:15;for(let x=40;x<RW1-60;x+=dl*2)r2.fillRect(px(x),30,Math.max(3,px(x+dl)-px(x)),4);
+  const tb=big?60:30;for(const x0 of [0,RW1-RW0-80]){for(let k=0;k<8;k++){r2.fillRect(px(RW0+x0+8),4+k*7.4,Math.max(3,px(RW0+x0+8+tb)-px(RW0+x0+8)),4);}}
+  r2.fillRect(px(0)-2,2,4,60);
+  const rt=new THREE.CanvasTexture(rc);rt.anisotropy=renderer.capabilities.getMaxAnisotropy();rt.encoding=THREE.sRGBEncoding;
+  const runway=new THREE.Mesh(new THREE.PlaneGeometry(RW1-RW0,RWW),new THREE.MeshLambertMaterial({map:rt}));runway.rotation.x=-Math.PI/2;runway.position.set((RW0+RW1)/2,.06,0);rwG.add(runway);
+  for(let x=step;x<=RW1-40;x+=step){const s=labelSprite(fmt(x)+' m','#0d2a5c','rgba(255,255,255,.88)',hs);s.position.set(x,hs*.75,-RWW/2-5);rwG.add(s);
+   const post=new THREE.Mesh(new THREE.BoxGeometry(.15*hs/2.2,1.2*hs/2.2,.15*hs/2.2),new THREE.MeshLambertMaterial({color:0xffffff}));post.position.set(x,.6*hs/2.2,-RWW/2-5);rwG.add(post);}
+  hang.position.z=big?-120:-48;sock.position.z=big?60:26;
+  buildFence();}
  /* hangar, windsock, trees */
  const hang=new THREE.Group();const hm=new THREE.MeshLambertMaterial({color:0xd9dde3}),hr=new THREE.MeshLambertMaterial({color:0x8f9aa8});
  const hb=new THREE.Mesh(new THREE.BoxGeometry(30,7,24),hm);hb.position.y=3.5;hang.add(hb);
@@ -739,11 +898,12 @@ function initR3(){
  /* markers for the flight: lift-off post, field end fence, stop mark */
  const mkPost=(col)=>{const gp=new THREE.Group();const p=new THREE.Mesh(new THREE.BoxGeometry(.3,5,.3),new THREE.MeshLambertMaterial({color:col}));p.position.y=2.5;gp.add(p);scene.add(gp);gp.visible=false;return gp;};
  const loPost=mkPost(0x1f6fe0),stopPost=mkPost(0xff5a1f);let loLbl=null,stopLbl=null,fieldLbl=null;
- const fence=new THREE.Group();{const fm=new THREE.MeshLambertMaterial({color:0xc8282e}),wm=new THREE.MeshLambertMaterial({color:0xffffff});
-  for(let k=0;k<9;k++){const b=new THREE.Mesh(new THREE.BoxGeometry(.4,1.6,RWW/9),k%2?wm:fm);b.position.set(0,1.4,-RWW/2+RWW/18+k*RWW/9);fence.add(b);}
-  for(const z of [-RWW/2-.3,RWW/2+.3]){const p=new THREE.Mesh(new THREE.BoxGeometry(.3,2.4,.3),wm);p.position.set(0,1.2,z);fence.add(p);}}
- const fieldZone=new THREE.Mesh(new THREE.PlaneGeometry(1,RWW+2),new THREE.MeshBasicMaterial({color:0x22c55e,transparent:true,opacity:.18,depthWrite:false}));fieldZone.rotation.x=-Math.PI/2;fieldZone.position.y=.1;
- scene.add(fence,fieldZone);
+ const fence=new THREE.Group(),fm=new THREE.MeshLambertMaterial({color:0xc8282e}),wm=new THREE.MeshLambertMaterial({color:0xffffff});
+ function buildFence(){fence.traverse(o=>{if(o.geometry)o.geometry.dispose();});while(fence.children.length)fence.remove(fence.children[0]);const k9=RWW/9,hh=RWW/22;
+  for(let k=0;k<9;k++){const b=new THREE.Mesh(new THREE.BoxGeometry(.4*hh,1.6*hh,k9),k%2?wm:fm);b.position.set(0,1.4*hh,-RWW/2+k9/2+k*k9);fence.add(b);}
+  for(const z of [-RWW/2-.3,RWW/2+.3]){const p=new THREE.Mesh(new THREE.BoxGeometry(.3*hh,2.4*hh,.3*hh),wm);p.position.set(0,1.2*hh,z);fence.add(p);}}
+ const fieldZone=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x22c55e,transparent:true,opacity:.18,depthWrite:false}));fieldZone.rotation.x=-Math.PI/2;fieldZone.position.y=.1;
+ scene.add(fence,fieldZone);setRunway(false);
  const setSprite=(old,txt,col,bg,h,pos)=>{if(old){scene.remove(old);old.material.map.dispose();old.material.dispose();}const s=labelSprite(txt,col,bg,.042,true);s.position.copy(pos);scene.add(s);return s;};
 
  /* ---------- aircraft (same builder as Day 2, with the wing from the design) ---------- */
@@ -786,7 +946,7 @@ function initR3(){
   if(r>.15&&spat){const sp=new THREE.Mesh(new THREE.SphereGeometry(.3,16,10),white);sp.scale.set(1.5,.85,.45);sp.position.set(x+.05,y0+.03-h,z);gearG.add(sp);}};
  const wStruts=new THREE.Group();body.add(wStruts);
  const flaps=[new THREE.Group(),new THREE.Group()];for(const f of flaps){const m=new THREE.Mesh(new THREE.BoxGeometry(1,.05,1),wingMat);f.add(m);f.userData.m=m;body.add(f);}
- let LK={...DEFLOOK},lookKey='',regName='',DS={...DEF};
+ let LK={...DEFLOOK},lookKey='',regName='',DS={...KL.light.DEF};
  const regC=document.createElement('canvas');regC.width=512;regC.height=96;const rg=regC.getContext('2d');const regT=new THREE.CanvasTexture(regC);
  for(const s of [1,-1]){const m=new THREE.Mesh(new THREE.PlaneGeometry(1.6,.3),new THREE.MeshBasicMaterial({map:regT,transparent:true}));m.position.set(-2.4,.05,s*.4);if(s<0)m.rotation.y=Math.PI;body.add(m);}
  function drawReg(name){const L=(String(name||'').toUpperCase().replace(/[^A-Z]/g,'')+'POF').slice(0,3);if(L===regName)return;regName=L;
@@ -795,12 +955,12 @@ function initR3(){
  let groundY=1.52,groundPitch=0;
  function applyLook(lk,name){
   const key=[lk.c,lk.w,lk.t,lk.g].join();drawReg(name);if(key===lookKey)return;lookKey=key;LK={...lk};
-  const col=new THREE.Color(COLS[lk.c][1]);orange.color.copy(col);blue.color.copy(col).multiplyScalar(.78);
+  const col=new THREE.Color(COLS[lk.c][1]);orange.color.copy(col);jCol.color.copy(col);blue.color.copy(col).multiplyScalar(.78);
   if(lk.t==='T'){tail.position.set(-4.85,1.66,0);tail.scale.set(.9,1,.9);rud.position.set(-5.3,1.0,0);}else{tail.position.set(-4.35,.12,0);tail.scale.set(1,1,1);rud.position.set(-5.05,1.15,0);}
   body.remove(gearG);gearG=new THREE.Group();body.add(gearG);
   if(lk.g==='tail'){strut(1.05,1.25,.85);strut(1.05,-1.25,.85);strut(-4.75,0,.12,.1,-.05);groundPitch=Math.atan((1.52-.27)/(1.05+4.75));}else{strut(.15,1.25,.85);strut(.15,-1.25,.85);strut(1.95,0,.8);groundPitch=0;}
   if(lk.w==='high'){can.position.set(.6,.32,0);can.scale.set(1.45,.55,.9);}else{can.position.set(.55,.5,0);can.scale.set(1.45,.62,.86);}
-  wingKey='';buildWing(DS);
+  wingKey='';if(CL==='light')buildWing(DS);
  }
  function buildWing(d){
   DS={...d};const key=[d.S,d.AR,d.foil,d.flap,LK.w].join();
@@ -822,29 +982,94 @@ function initR3(){
  }
  function setFlap(frac){flapDef=frac;flaps.forEach(f=>{f.rotation.z=frac*flapMax*Math.PI/180;f.visible=flapMax>0&&frac>.02;});}
 
+ /* ---------- jets: airliner and fighter, built from the design ---------- */
+ const jet=new THREE.Group();plane.add(jet);jet.visible=false;
+ const jWhite=new THREE.MeshPhongMaterial({color:0xf3f5f9,shininess:70,specular:0x444444,side:THREE.DoubleSide});
+ const jGrey=new THREE.MeshPhongMaterial({color:0x9aa5b1,shininess:40,specular:0x333333,side:THREE.DoubleSide});
+ const jCol=new THREE.MeshPhongMaterial({color:0x1f6fe0,shininess:60,side:THREE.DoubleSide});
+ const jMetal=new THREE.MeshPhongMaterial({color:0x5b6470,shininess:90,specular:0x888888});
+ const jGlow=new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending});
+ let jetKey='',jetAB=[],jetGear=null,jetL=30,CL='light';
+ const latheX=(pts,seg=40,p0=0,pl=Math.PI*2)=>{const g=new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(Math.max(p[0],.001),p[1])),seg,p0,pl);g.rotateZ(-Math.PI/2);return g;};
+ function clearJet(){jet.traverse(o=>{if(o.geometry)o.geometry.dispose();});while(jet.children.length)jet.remove(jet.children[0]);jetAB=[];}
+ function buildJet(d,m){
+  const c=m.cls,pt=m.pl/1000,key=[c,d.S,d.AR,d.sweep,d.foil,d.T,m.pl].join();if(key===jetKey)return;jetKey=key;clearJet();
+  const air=c==='airliner',b=Math.sqrt(d.S*d.AR),lam=air?.3:.25,mc=d.S/b,rc=2*mc/(1+lam),tcw=rc*lam,tanL=Math.tan(d.sweep*Math.PI/180);
+  const L=air?25+.85*pt:13.5+.85*pt,R=air?(2.9+.065*pt)/2:.55+.05*pt;jetL=L;
+  const thick=(air?JETM.CLS.airliner:JETM.CLS.fighter).foil[d.foil].t*100;
+  const skin=air?jWhite:jGrey;
+  /* fuselage */
+  const fp=air?[[0,-L/2],[.14,-L/2+.004*L],[.45,-L/2+.08*L],[.82,-L/2+.2*L],[1,-L/2+.3*L],[1,L/2-.13*L],[.93,L/2-.07*L],[.72,L/2-.03*L],[.4,L/2-.008*L],[0,L/2]]
+              :[[.6,-L/2],[.85,-L/2+.06*L],[1,-L/2+.25*L],[1,L/2-.42*L],[.78,L/2-.28*L],[.42,L/2-.12*L],[.12,L/2-.02*L],[0,L/2]];
+  const fg=latheX(fp.map(p=>[p[0]*R,p[1]]),40);
+  if(air){const pa=fg.attributes.position,x0=-L/2+.3*L;for(let i=0;i<pa.count;i++){const x=pa.getX(i);if(x<x0){const u=(x0-x)/(.3*L);pa.setY(i,pa.getY(i)+R*.55*Math.pow(u,1.6));}}fg.computeVertexNormals();}
+  else fg.scale(1,.82,1.25);
+  jet.add(new THREE.Mesh(fg,skin));
+  if(air){/* cheatline and windows */
+   const band=(p0,pl,mat,sc)=>{const g=latheX([[R*sc,-L/2+.3*L],[R*sc,L/2-.13*L]],40,p0,pl);return new THREE.Mesh(g,mat);};
+   jet.add(band(Math.PI/2-.42,.16,jCol,1.012),band(-Math.PI/2+.26,.16,jCol,1.012));
+   const win=new THREE.Mesh(new THREE.BoxGeometry(L*.55,R*.1,R*2.03),dark);win.position.set(L*.04,R*.3,0);jet.add(win);
+   const cpt=new THREE.Mesh(new THREE.BoxGeometry(L*.035,R*.22,R*1.35),dark);cpt.position.set(L/2-.045*L,R*.42,0);cpt.rotation.z=-.35;jet.add(cpt);}
+  else{const can=new THREE.Mesh(new THREE.SphereGeometry(1,24,14),glass);can.scale.set(L*.085,R*.5,R*.48);can.position.set(L/2-.27*L,R*.7,0);jet.add(can);}
+  /* wing: quarter-chord of the mean chord a little behind the middle */
+  const xm=tanL*(b/2)*(1+2*lam)/(3*(1+lam)),xw=(air?L/2-.46*L:L/2-.6*L)+xm,wy=air?-.5*R:0,dih=air?5:-1;
+  const wing3=new THREE.Mesh(surface(b,rc,tcw,air?2:0,thick,dih,tanL*b/2,false),skin);wing3.position.set(xw,wy,0);jet.add(wing3);
+  span=Math.max(b,L*.85);
+  /* tails */
+  if(air){const bt=Math.max(.36*b,2*R+5),trc=.11*L;const ht=new THREE.Mesh(surface(bt,trc,trc*.35,0,10,6,Math.tan(.55)*bt/2,false),skin);ht.position.set(-L/2+.09*L,R*.5,0);jet.add(ht);
+   const h=2.9*R,frc=.17*L,fin3=new THREE.Mesh(surface(h,frc,frc*.35,0,10,0,Math.tan(.7)*h,true),jCol);fin3.rotation.x=-Math.PI/2;fin3.position.set(-L/2+.13*L,R*.75,0);jet.add(fin3);}
+  else{const bt=Math.max(.6*b,2*R+2.6),trc=.13*L;const ht=new THREE.Mesh(surface(bt,trc,trc*.3,0,5,-3,Math.tan(.7)*bt/2,false),skin);ht.position.set(-L/2+.1*L,0,0);jet.add(ht);
+   const two=nEng('fighter',d.T)===2,h=two?.17*L:.2*L,frc=.15*L;
+   for(const z of two?[-R*.85,R*.85]:[0]){const f=new THREE.Mesh(surface(h,frc,frc*.3,0,5,0,Math.tan(.8)*h,true),jCol);f.rotation.x=-Math.PI/2;if(two)f.rotation.y=0;if(two)f.rotateX(z<0?.25:-.25);f.position.set(-L/2+.14*L,R*.55,z);jet.add(f);}}
+  /* engines */
+  const n=nEng(c,d.T),Te=d.T/n;let low=R;
+  if(air){const rn=1.05*Math.sqrt(Te/120),ln=4.3*rn,st=n===2?[.34]:[.36,.66];
+   for(const f of st)for(const s of [-1,1]){const z=s*f*b/2,cz=rc+(tcw-rc)*f,qc=xw-tanL*f*b/2,le=qc+.25*cz,y=wy+f*b/2*Math.tan(dih*Math.PI/180)-.06*cz-1.2*rn;
+    const nac=new THREE.Mesh(latheX([[.55*rn,-ln/2],[.92*rn,-ln*.2],[rn,ln*.2],[.9*rn,ln/2-.02],[.82*rn,ln/2]],28),jWhite);nac.position.set(le+.1*ln,y,z);jet.add(nac);
+    const fan=new THREE.Mesh(new THREE.CircleGeometry(.8*rn,24),dark);fan.rotation.y=Math.PI/2;fan.position.set(le+.1*ln+ln/2-.03,y,z);jet.add(fan);
+    const py=new THREE.Mesh(new THREE.BoxGeometry(ln*.6,rn*.9,.12*rn),jWhite);py.position.set(le+.1*ln-.05*ln,y+rn*.9,z);jet.add(py);
+    low=Math.max(low,-(y-rn));}}
+  else{const rN=.55*Math.sqrt(Te/130);
+   for(const z of n===2?[-rN*1.05,rN*1.05]:[0]){const nz=new THREE.Mesh(new THREE.CylinderGeometry(rN*.9,rN,L*.08,20,1,true),jMetal);nz.rotation.z=Math.PI/2;nz.position.set(-L/2-L*.02,0,z);jet.add(nz);
+    const ab=new THREE.Mesh(new THREE.ConeGeometry(rN*.8,rN*5,16,1,true),jGlow);ab.rotation.z=Math.PI/2;ab.position.set(-L/2-L*.06-rN*2.5,0,z);ab.visible=false;jet.add(ab);jetAB.push(ab);}
+   const intake=new THREE.Mesh(new THREE.BoxGeometry(L*.3,R*.7,R*1.1),skin);intake.position.set(L*.02,-R*.8,0);jet.add(intake);low=R*1.2;}
+  /* landing gear */
+  const wr=air?.45+.25*Math.sqrt(pt/15):.35,gy=Math.max(low+.6,R+(air?1.4:1.1));groundYJ=gy;
+  jetGear=new THREE.Group();jet.add(jetGear);
+  const leg=(x,z,w)=>{const top=-R*.4,h=gy+top-wr;const s=new THREE.Mesh(new THREE.CylinderGeometry(.09*wr*2,.09*wr*2,h,8),dark);s.position.set(x,top-h/2,z);jetGear.add(s);
+   for(let k=0;k<w;k++){const wh=new THREE.Mesh(new THREE.CylinderGeometry(wr,wr,wr*.6,18),dark);wh.rotation.x=Math.PI/2;wh.position.set(x+(w>2?(k>>1)*wr*2.3-wr*1.15:0),-gy+wr,z+(k%2?1:-1)*wr*.4);jetGear.add(wh);}};
+  const xMain=xw-xm-.05*mc;leg(L/2-.12*L,0,2);
+  const mz=air?Math.max(R*.8,.18*b/2):Math.max(R*.9,1.1),wheels=air?(pt>40?4:2):1;for(const s of [-1,1])leg(xMain,s*mz,wheels);
+  if(air&&pt>40)for(const s of [-1,1])leg(xMain+.03*L,s*R*.45,4);
+  /* registration on the rear fuselage */
+  for(const s of [1,-1]){const p=new THREE.Mesh(new THREE.PlaneGeometry(L*.1,L*.019),new THREE.MeshBasicMaterial({map:regT,transparent:true}));p.position.set(-L*.2,air?R*.35:R*.4,s*R*(air?1.02:1.05));if(s<0)p.rotation.y=Math.PI;jet.add(p);}
+ }
+ let groundYJ=3;
+
  /* ---------- the landing field for the current mission ---------- */
  let fieldM=null;
- function field(m){fieldM=m;const t=m&&m.req.ldg;fence.visible=fieldZone.visible=!!t;if(fieldLbl){scene.remove(fieldLbl);fieldLbl=null;}
-  if(t){fence.position.set(t,0,0);fieldZone.scale.x=t;fieldZone.position.x=t/2;fieldLbl=setSprite(null,`Landing field ${fmt(t)} m`,'#fff','rgba(200,40,46,.92)',2.6,new THREE.Vector3(t,5.2,0));}}
+ function field(m){fieldM=m;setRunway(!!m&&m.cls!=='light');const t=m&&m.req.ldg;fence.visible=fieldZone.visible=!!t;if(fieldLbl){scene.remove(fieldLbl);fieldLbl=null;}
+  if(t){fence.position.set(t,0,0);fieldZone.scale.set(t,RWW+2,1);fieldZone.position.x=t/2;fieldLbl=setSprite(null,`Landing field ${fmt(t)} m`,'#fff','rgba(200,40,46,.92)',2.6,new THREE.Vector3(t,5.2*RWW/22,0));}}
 
  /* ---------- cameras ---------- */
  const off=new THREE.Vector3(),offT=new THREE.Vector3();let camMode='walk',camMove=0;
  const PRE={walk:[11,5,16],front:[18,3,0.01],top:[-2,30,.01],chase:[-22,7,20],side:[0,5,34]};
  function camOff(mode){const k=Math.max(1,span/11);return new THREE.Vector3(...PRE[mode]).multiplyScalar(k);}
- function cam(mode){camMode=mode;offT.copy(camOff(mode));camMove=1.4;$$('#cams [data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===mode));}
+ let camSpan=11;
+ function cam(mode){camMode=mode;camSpan=span;const k=Math.max(1,span/11);ctrl.maxDistance=140*k;ctrl.minDistance=6*Math.min(k,3);offT.copy(camOff(mode));camMove=1.4;$$('#cams [data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===mode));}
  off.copy(camOff('walk'));offT.copy(off);
  function resize(){const c=renderer.domElement,w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1?55:40;camera.updateProjectionMatrix();}
  new ResizeObserver(resize).observe(renderer.domElement);resize();
 
  /* ---------- the mission flight ---------- */
- const SPEED=2.2,G=PERF.G;
+ const G=PERF.G;
  let F=null;
- function plan(d,m){const r=PERF.calc(d,m.pl);const tl=[];
+ function plan(d,m){const c=m.cls,jc=c!=='light',r=K(c).calc(d,m.pl);
   const Vlof=r.to*PERF.KT,canTO=isFinite(r.tod)&&r.tod<RW1-30,a=canTO?Vlof*Vlof/(2*r.tod):0;
   const roc=r.climb*PERF.FT/60,Vy=Math.max(r.Vy*PERF.KT,Vlof),gam=roc>0?Math.asin(clamp(roc/Vy,0,.35)):0;
-  const pr=Math.max(5,r.roll),tRoll=360/pr;
-  const Vapp=1.3*r.Vs0,Vtd=1.15*r.Vs0,xa=-260,ha=-xa*Math.tan(3*Math.PI/180),dec=.25*G,tR=Vtd/dec;
-  return {r,m,d,Vlof,canTO,a,tTO:canTO?Vlof/a:6,gam,Vy,tClimb:4,tRoll,Vapp,Vtd,xa,ha,tApp:-xa/((Vapp+Vtd)/2),tR,dec,ldg:r.ldg};}
+  const pr=Math.max(5,r.roll),tRoll=(c==='airliner'?90:360)/pr;
+  const Vapp=1.3*r.Vs0,Vtd=(jc?1.2:1.15)*r.Vs0,xa=jc?-900:-260,ha=-xa*Math.tan(3*Math.PI/180),dec=Vtd*Vtd/(2*Math.max(r.ldg,1)),tR=Vtd/dec;
+  return {c,r,m,d,Vlof,canTO,a,tTO:canTO?Vlof/a:6,gam,Vy,tClimb:4,tRoll,Vapp,Vtd,xa,ha,tApp:-xa/((Vapp+Vtd)/2),tR,dec,ldg:r.ldg};}
  function fly(d,m,loop){F={...plan(d,m),t:0,loop,phase:''};loPost.visible=stopPost.visible=false;if(loLbl){scene.remove(loLbl);loLbl=null;}if(stopLbl){scene.remove(stopLbl);stopLbl=null;}
   field(m);$('#flyBtn').setAttribute('aria-pressed','true');$('#flyBtn').textContent='■ Stop';cam('chase');}
  function stop(){F=null;$('#flyBtn').setAttribute('aria-pressed','false');$('#flyBtn').textContent='▶ Fly the mission';caption(null);loPost.visible=stopPost.visible=false;
@@ -852,7 +1077,8 @@ function initR3(){
  function caption(h,cls=''){const c=$('#cap');if(!h){c.classList.add('hidden');return;}c.classList.remove('hidden');if(c.innerHTML!==h)c.innerHTML=h;c.className='ov '+cls;}
  const req=(k)=>F&&F.m.req[k]!=null;
  const okCls=(k,v)=>req(k)?(meets(k,v,F.m.req[k])?'ok':'bad'):'';
- const tgt=(k)=>req(k)?` · target ${RQ[k].dir>0?'≥':'≤'} ${rqVal(k,F.m.req[k],false)}`:'';
+ const tgt=(k)=>req(k)?` · target ${DIR[k]>0?'≥':'≤'} ${rqVal(k,F.m.req[k],false,F.m.cls)}`:'';
+ const rv=(k,v)=>rqVal(k,v,false,F.m.cls);
  /* returns the aircraft state at flight time t */
  function state(t){const f=F,S={x:0,y:0,pitch:0,bank:0,gear:1,flap:0,v:0,ground:true};
   let T=t;
@@ -861,8 +1087,8 @@ function initR3(){
   T-=f.tTO;const x0=f.r.tod,climbT=f.tClimb+f.tRoll+1;
   if(T<climbT){S.ground=false;S.v=f.Vy;S.x=x0+f.Vy*Math.cos(f.gam)*T;
    S.y=f.Vy*Math.sin(f.gam)*Math.max(0,T-.4)+.25*Math.min(T,1.5);S.pitch=f.gam+.08;
-   S.gear=DS.gear==='retract'?clamp(1-(T-1.5)/1.5,0,1):1;S.flap=clamp(.5-(T-2.5)/3,0,.5);
-   const tr=T-f.tClimb;S.phase=tr<0?'climb':tr<f.tRoll?'rollm':'climb2';if(tr>0&&tr<f.tRoll)S.bank=tr/f.tRoll*Math.PI*2;return S;}
+   S.gear=(f.c!=='light'||DS.gear==='retract')?clamp(1-(T-1.5)/1.5,0,1):1;S.flap=clamp(.5-(T-2.5)/3,0,.5);
+   const tr=T-f.tClimb;S.phase=tr<0?'climb':tr<f.tRoll?'rollm':'climb2';if(tr>0&&tr<f.tRoll)S.bank=f.c==='airliner'?Math.sin(tr/f.tRoll*Math.PI)*Math.PI/4:tr/f.tRoll*Math.PI*2;return S;}
   T-=climbT;
   if(T<f.tApp){const L=-f.xa,a2=(f.Vtd*f.Vtd-f.Vapp*f.Vapp)/(2*L),sd=Math.min(L,f.Vapp*T+.5*a2*T*T);
    S.v=f.Vapp+a2*T;S.x=f.xa+sd;const u=clamp(S.x/f.xa,0,1);S.y=u>.12?f.ha*u:f.ha*.12*(u/.12)**2;
@@ -873,18 +1099,19 @@ function initR3(){
  function capFor(S){const f=F,r=f.r;
   switch(S.phase){
    case 'noTO':return caption(`Cannot take off on this runway<small>Not enough thrust for this weight and drag: change the design.</small>`,'bad');
-   case 'roll':return caption(`Take-off run · ${uq('kt',S.v/PERF.KT,false)}<small>lift-off at 1.1 × stall speed with take-off flap</small>`);
-   case 'climb':return caption(`Lift-off at ${uq('kt',r.to,false)} after ${fmt(Math.round(r.tod/5)*5)} m${tgt('to')}<small>climbing at ${rqVal('climb',r.climb,false)}${tgt('climb')}</small>`,okCls('to',r.to)||okCls('climb',r.climb));
-   case 'rollm':case 'climb2':return caption(`Roll: 360° in ${fmt(360/r.roll,1)} s · ${fmt(r.roll)} °/s${tgt('roll')}<small>span ${fmt(r.b,1)} m: a long wing rolls slowly</small>`,okCls('roll',r.roll));
+   case 'roll':return caption(`Take-off run · ${uq('kt',S.v/PERF.KT,false)}<small>lift-off at ${F.c==='light'?'1.1':'1.15'} × stall speed with take-off flap</small>`);
+   case 'climb':return caption(`Lift-off at ${uq('kt',r.to,false)} after ${fmt(Math.round(r.tod/5)*5)} m${tgt('to')}<small>climbing at ${rv('climb',r.climb)}${tgt('climb')}</small>`,okCls('to',r.to)||okCls('climb',r.climb));
+   case 'rollm':case 'climb2':if(F.c==='airliner')return caption(`Roll: bank to 45° in ${fmt(45/r.roll,1)} s · ${fmt(r.roll)} °/s${tgt('roll')}<small>span ${fmt(r.b,1)} m: a long wing rolls slowly</small>`,okCls('roll',r.roll));
+    return caption(`Roll: 360° in ${fmt(360/r.roll,1)} s · ${fmt(r.roll)} °/s${tgt('roll')}<small>span ${fmt(r.b,1)} m: a long wing rolls slowly</small>`,okCls('roll',r.roll));
    case 'app':return caption(`Approach at ${uq('kt',f.Vapp/PERF.KT,false)} (1.3 × stall speed, landing flap)<small>touch-down at ${uq('kt',f.Vtd/PERF.KT,false)}</small>`);
-   case 'rollout':return caption(`Landing roll · ${fmt(Math.max(0,S.x))} m<small>braking at 0.25 g</small>`);
-   case 'done':return caption(`Stopped after ${fmt(Math.round(r.ldg/5)*5)} m${tgt('ldg')}<small>cruise ${rqVal('cruise',r.cruise,false)} · range ${rqVal('range',r.range,false)} · turn ${fmt(r.turn)} °/s (not flown here)</small>`,okCls('ldg',r.ldg));}}
+   case 'rollout':return caption(`Landing roll · ${fmt(Math.max(0,S.x))} m<small>braking at ${fmt(F.dec/G,2)} g</small>`);
+   case 'done':return caption(`Stopped after ${fmt(Math.round(r.ldg/5)*5)} m${tgt('ldg')}<small>${F.c==='fighter'?'top speed':'cruise'} ${rv('cruise',r.cruise)} · range ${rv('range',r.range)} · turn ${fmt(r.turn)} °/s (not flown here)</small>`,okCls('ldg',r.ldg));}}
 
  let last=performance.now();
  function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   let S;
-  if(F){F.t+=dt*SPEED;S=state(F.t);capFor(S);
+  if(F){F.t+=dt*(F.c==='light'?2.2:4);S=state(F.t);capFor(S);
    if(S.phase!=='roll'&&S.phase!=='noTO'&&!loPost.visible&&F.canTO){loPost.visible=true;loPost.position.set(F.r.tod,0,RWW/2+2);loLbl=setSprite(loLbl,`Lift-off ${fmt(Math.round(F.r.tod/5)*5)} m`,'#fff','rgba(31,111,224,.92)',2.2,new THREE.Vector3(F.r.tod,6.4,RWW/2+2));}
    if(S.phase==='done'&&!stopPost.visible){stopPost.visible=true;stopPost.position.set(F.r.ldg,0,-RWW/2-1.5);stopLbl=setSprite(stopLbl,`Stop ${fmt(Math.round(F.r.ldg/5)*5)} m`,'#fff','rgba(255,90,31,.95)',2.2,new THREE.Vector3(F.r.ldg,6.4,-RWW/2-1.5));}
    if(S.phase==='app'&&loPost.visible){loPost.visible=false;if(loLbl){scene.remove(loLbl);loLbl=null;}}
@@ -892,8 +1119,9 @@ function initR3(){
   }else S={x:-8,y:0,pitch:0,bank:0,gear:1,flap:.5,v:0,ground:true};
   /* place the aircraft: wheels on the ground when rolling */
   const gp=S.ground?groundPitch*(1-clamp(S.v/((F&&F.Vlof)||30)*1.6,0,1)):0;
-  plane.position.set(S.x,groundY+S.y,0);plane.rotation.set(S.bank,0,S.pitch+gp,'XYZ');
-  gearG.visible=S.gear>.5;setFlap(S.flap);prop.rotation.x+=dt*(F?60:8);
+  const lt=CL==='light';plane.position.set(S.x,(lt?groundY:groundYJ)+S.y,0);plane.rotation.set(S.bank,0,S.pitch+(lt?gp:0),'XYZ');
+  gearG.visible=S.gear>.5;if(jetGear)jetGear.visible=S.gear>.5;
+  const abOn=!!F&&['roll','climb','rollm','climb2'].includes(S.phase);for(const a of jetAB){a.visible=abOn;if(abOn)a.scale.set(1,.85+Math.random()*.3,1);}setFlap(S.flap);prop.rotation.x+=dt*(F?60:8);
   sky.position.copy(camera.position);
   if(camMove>0&&!ctrl.__drag){camMove-=dt;off.lerp(offT,Math.min(1,dt*3));}
   const P=plane.position;camera.position.copy(P).add(off);ctrl.target.copy(P);ctrl.update();off.copy(camera.position).sub(P);
@@ -903,20 +1131,23 @@ function initR3(){
  }
  renderer.domElement.addEventListener('pointerdown',()=>{ctrl.__drag=true;camMove=0;});addEventListener('pointerup',()=>{ctrl.__drag=false;});
  requestAnimationFrame(frame);
- return {design(d){buildWing(d);if(F&&!F.loop&&JSON.stringify(F.d)!==JSON.stringify(d))stop();},look:applyLook,cam,field,fly,stop,flying:()=>!!F,flyingKey:()=>F?JSON.stringify(F.d):''};
+ return {design(d,m){const c=m?m.cls:'light',ch=c!==CL;CL=c;body.visible=c==='light';jet.visible=c!=='light';
+   if(ch){wingKey='';jetKey='';}if(c==='light')buildWing(d);else buildJet(d,m);
+   if(ch&&F)stop();else if(F&&!F.loop&&JSON.stringify(F.d)!==JSON.stringify(d))stop();
+   if(!F&&(ch||Math.abs(span/camSpan-1)>.2))cam(camMode);},look:applyLook,cam,field,fly,stop,flying:()=>!!F,flyingKey:()=>F?JSON.stringify(F.d):''};
 }
 
 /* =========================================================
    CONTROL TOWER
    ========================================================= */
 function edDraft(){if(!ST.draft||!ST.draftDirty)ST.draft=normMission(ST.session.mission);return ST.draft;}
-$('#presets').innerHTML=PRESETS.map(p=>`<button type="button" data-p="${p.id}">${esc(p.n)}</button>`).join('');
+$('#presets').innerHTML=PRESETS.map(p=>`<button type="button" data-p="${p.id}">${esc(p.n)}<small>${K(p.cls).n}</small></button>`).join('');
 $('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;ST.draft=normMission(PRE[b.dataset.p]);ST.draftDirty=true;renderEditor();});
-function renderEditor(){const m=edDraft();
+function renderEditor(){const m=edDraft(),k=K(m.cls),P0=PRE[m.id]&&PRE[m.id].cls===m.cls?PRE[m.id]:null;
  $$('#presets [data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===m.id));
- $('#editor').innerHTML=`<span></span><span class="l" style="margin:0">Payload (people and bags)</span><span></span><span></span><input type="range" data-pl min="60" max="400" step="10" value="${m.pl}" aria-label="Payload"><span class="v">${fmt(m.pl)} kg</span>`+
-  REQ.map(q=>{const on=m.req[q.k]!=null,v=on?m.req[q.k]:(PRE.all.req[q.k]??(q.min+q.max)/2);
-   return `<input type="checkbox" data-on="${q.k}" ${on?'checked':''} aria-label="${q.n} counts"><span class="l ${on?'':'off'}">${q.n} <span class="note">${q.dir>0?'at least':'at most'} · ${q.s}</span></span><span></span><span></span><input type="range" data-r="${q.k}" min="${q.min}" max="${q.max}" step="${q.step}" value="${v}" class="${on?'':'off'}" aria-label="${q.n} target"><span class="v ${on?'':'off'}">${q.dir>0?'≥':'≤'} ${rqVal(q.k,v,false)}</span>`;}).join('');
+ $('#editor').innerHTML=`<span></span><span class="l" style="margin:0">${k.plN} <span class="note">${k.n}</span></span><span></span><span></span><input type="range" data-pl min="${k.plMin}" max="${k.plMax}" step="${k.plStep}" value="${m.pl}" aria-label="Payload"><span class="v">${plTxt(m)}</span>`+
+  k.REQ.map(q=>{const on=m.req[q.k]!=null,v=on?m.req[q.k]:(P0&&P0.req[q.k]!=null?P0.req[q.k]:+snap((q.min+q.max)/2,q).toFixed(3));
+   return `<input type="checkbox" data-on="${q.k}" ${on?'checked':''} aria-label="${q.n} counts"><span class="l ${on?'':'off'}">${q.n} <span class="note">${q.dir>0?'at least':'at most'} · ${q.s}</span></span><span></span><span></span><input type="range" data-r="${q.k}" min="${q.min}" max="${q.max}" step="${q.step}" value="${v}" class="${on?'':'off'}" aria-label="${q.n} target"><span class="v ${on?'':'off'}">${q.dir>0?'≥':'≤'} ${rqVal(q.k,v,false,m.cls)}</span>`;}).join('');
  const live=missionKey(normMission(ST.session.mission))===missionKey(m)&&ST.session.mission.n===m.n;
  $('#mSent').className='sent '+(live?'ok':'warn');$('#mSent').textContent=live?'✓ This mission is on every iPad.':'Not sent yet.';}
 $('#editor').addEventListener('input',e=>{const t=e.target,m=edDraft();ST.draftDirty=true;
@@ -933,11 +1164,11 @@ nrBtn.addEventListener('click',()=>{if(Date.now()-nrArm>4000){nrArm=Date.now();n
  nrArm=0;nrBtn.textContent='New round (clears everything)';saveSession({round:(ST.session.round||1)+1,phase:'design',show:null});});
 function lanes(){const r=ST.session.round;return [...ST.pilots].map(([id,p])=>({id,...p})).filter(p=>p.round===r&&p.callsign).sort((a,b)=>(a.joined||0)-(b.joined||0));}
 function swatch(p){return `<span class="sw" style="background:${COLS[normLook(p&&p.look).c][1]}"></span>`;}
-function dots(e,m){return `<span class="dots">${REQ.filter(q=>m.req[q.k]!=null).map(q=>`<i class="${e.met.includes(q.k)?'ok':'bad'}" title="${q.n}"></i>`).join('')}</span>`;}
-function designTxt(d){return `${fmt(d.S,1)} m² · AR ${fmt(d.AR,1)} · ${PERF.FOIL[d.foil].n.toLowerCase()} · ${PERF.FLAP[d.flap].n.toLowerCase()} flaps · ${uq('hp',d.P,false)} · ${fmt(d.fuel)} L · ${PERF.GEAR[d.gear].n.toLowerCase()} gear`;}
+function dots(e,m){return `<span class="dots">${K(m.cls).REQ.filter(q=>m.req[q.k]!=null).map(q=>`<i class="${e.met.includes(q.k)?'ok':'bad'}" title="${q.n}"></i>`).join('')}</span>`;}
+function designTxt(d,m){return K(m.cls).txt(normDesign(d,m.cls,m.pl));}
 function coverHTML(m,b,L){const N=Object.keys(m.req).length;if(!N)return '<p class="note">No requirements set.</p>';
  const all=b.filter(x=>x.e.n===x.e.N).length,best=b.length?b[0].e.n:0;
- return `<div class="cov">${REQ.filter(q=>m.req[q.k]!=null).map(q=>{const n=b.filter(x=>x.e.met.includes(q.k)).length;return `<span>${q.n}</span><div class="b"><i style="width:${b.length?n/b.length*100:0}%"></i></div><span class="v">${n}/${b.length}</span>`;}).join('')}</div>
+ return `<div class="cov">${K(m.cls).REQ.filter(q=>m.req[q.k]!=null).map(q=>{const n=b.filter(x=>x.e.met.includes(q.k)).length;return `<span>${q.n}</span><div class="b"><i style="width:${b.length?n/b.length*100:0}%"></i></div><span class="v">${n}/${b.length}</span>`;}).join('')}</div>
   <p class="big">${b.length?(all?`${all} design${all===1?'':'s'} met all ${N}.`:`Nobody met all ${N}. Best: ${best} of ${N}.`):'Waiting for designs…'} <span class="note">${b.length} of ${L.length} submitted</span></p>`;}
 function renderTower(){
  const s=ST.session,L=lanes(),m=mission(),b=board(),sh=shownEntry();
@@ -945,7 +1176,7 @@ function renderTower(){
  $('#towerNote').textContent=`Round ${s.round} · ${L.length} student${L.length===1?'':'s'} connected.`;
  if(!$('#editor').contains(document.activeElement))renderEditor();
  const subIds=new Set(b.map(x=>x.id));
- $('#board').innerHTML=(b.length?`<p class="note" style="margin:0 0 4px">Most requirements first. Tap a row to fly that design on the projector.</p><table><thead><tr><th>#</th><th>Student</th><th>Met</th><th></th></tr></thead><tbody>${b.map((x,i)=>`<tr data-pid="${esc(x.id)}" class="${sh&&sh.id===x.id?'on':''}"><td class="n">${i+1}</td><td>${swatch(x.p)}${esc(x.p.callsign)}${sh&&sh.id===x.id?' <span class="tag ok">on screen</span>':''}<div class="note">${designTxt(normDesign(x.s.d))}</div></td><td class="n">${x.e.n}/${x.e.N}</td><td>${dots(x.e,m)}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Designs appear here when students submit.</p>')+
+ $('#board').innerHTML=(b.length?`<p class="note" style="margin:0 0 4px">Most requirements first. Tap a row to fly that design on the projector.</p><table><thead><tr><th>#</th><th>Student</th><th>Met</th><th></th></tr></thead><tbody>${b.map((x,i)=>`<tr data-pid="${esc(x.id)}" class="${sh&&sh.id===x.id?'on':''}"><td class="n">${i+1}</td><td>${swatch(x.p)}${esc(x.p.callsign)}${sh&&sh.id===x.id?' <span class="tag ok">on screen</span>':''}<div class="note">${designTxt(x.s.d,m)}</div></td><td class="n">${x.e.n}/${x.e.N}</td><td>${dots(x.e,m)}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Designs appear here when students submit.</p>')+
   (L.filter(p=>!subIds.has(p.id)).length?`<p class="note" style="margin-top:6px">Still designing: ${L.filter(p=>!subIds.has(p.id)).map(p=>esc(p.callsign)).join(', ')}</p>`:'');
  $('#cover').innerHTML=coverHTML(m,b,L);
  $('#mxT').innerHTML=mxHTML(m);
@@ -957,11 +1188,11 @@ function renderProj(){
  if(!ST.owner||ST.view!=='proj')return;
  const s=ST.session,m=mission(),b=board(),L=lanes();let h;
  if(s.phase==='debrief'){h=`<div class="card pj"><div class="note">Debrief</div><h2>${b.some(x=>x.e.n===x.e.N)?'Every design is a compromise':'No aircraft can do it all'}</h2>${coverHTML(m,b,L)}</div>
-   <div class="card pj"><h3 style="font-size:clamp(18px,1.6vw,26px)">Every change is a trade-off</h3><p class="note">One change to a typical light aircraft. Green helps, red hurts.</p>${mxHTML(m)}</div>`;}
+   <div class="card pj"><h3 style="font-size:clamp(18px,1.6vw,26px)">Every change is a trade-off</h3><p class="note">One change to ${K(m.cls).MX.base}. Green helps, red hurts.</p>${mxHTML(m)}</div>`;}
  else{const e=sh?sh.e:null;
-  h=`<div class="card pj"><div class="note">Mission · payload ${fmt(m.pl)} kg</div><h2>${esc(m.n)}</h2><p>${esc(m.d)}</p>${e?rqRows(e,m,esc(sh.p.callsign)):`<div class="rqs" style="grid-template-columns:minmax(0,1fr) auto">${REQ.filter(q=>m.req[q.k]!=null).map(q=>`<span class="nm">${q.n}<small>${q.s}</small></span><span class="yv">${q.dir>0?'≥':'≤'} ${rqVal(q.k,m.req[q.k])}</span>`).join('')}</div>`}</div>
+  h=`<div class="card pj"><div class="note">Mission · ${K(m.cls).n} · payload ${plTxt(m)}</div><h2>${esc(m.n)}</h2><p>${esc(m.d)}</p>${e?rqRows(e,m,esc(sh.p.callsign)):`<div class="rqs" style="grid-template-columns:minmax(0,1fr) auto">${K(m.cls).REQ.filter(q=>m.req[q.k]!=null).map(q=>`<span class="nm">${q.n}<small>${q.s}</small></span><span class="yv">${q.dir>0?'≥':'≤'} ${rqVal(q.k,m.req[q.k],true,m.cls)}</span>`).join('')}</div>`}</div>
    <div class="card pj pjList"><div class="tline" style="justify-content:space-between"><h3 style="font-size:clamp(18px,1.6vw,26px)">Submitted designs</h3><span class="note">${b.length} of ${L.length} · tap to fly</span></div>
-   <div class="plist">${b.length?b.map((x,i)=>`<button type="button" class="prow ${sh&&sh.id===x.id?'on':''}" data-pid="${esc(x.id)}" aria-pressed="${!!(sh&&sh.id===x.id)}"><b class="rk">${i+1}</b>${swatch(x.p)}<span class="nm">${esc(x.p.callsign)}<small>${designTxt(normDesign(x.s.d))}</small></span><span class="sc">${x.e.n}/${x.e.N}<br>${dots(x.e,m)}</span></button>`).join(''):'<p>Waiting for designs…</p>'}</div></div>`;}
+   <div class="plist">${b.length?b.map((x,i)=>`<button type="button" class="prow ${sh&&sh.id===x.id?'on':''}" data-pid="${esc(x.id)}" aria-pressed="${!!(sh&&sh.id===x.id)}"><b class="rk">${i+1}</b>${swatch(x.p)}<span class="nm">${esc(x.p.callsign)}<small>${designTxt(x.s.d,m)}</small></span><span class="sc">${x.e.n}/${x.e.N}<br>${dots(x.e,m)}</span></button>`).join(''):'<p>Waiting for designs…</p>'}</div></div>`;}
  $('#projView').innerHTML=h;
 }
 $('#projView').addEventListener('click',e=>{const t=e.target.closest('[data-pid]');if(t)saveSession({show:t.dataset.pid});});
@@ -980,7 +1211,7 @@ function saveMine(patch){if(ST.solo||!ST.db||!ST.me)return;const doc={...mineFre
 function checkNewRound(){
  if(ST.solo||ST.owner||!ST.sessionLoaded)return;
  const key=location.search+'#'+ST.session.round,prev=LS.get('roundKey',null);if(prev===key)return;LS.set('roundKey',key);
- D={...DEF};LS.set('d',D);if(R3)R3.stop();
+ ST.designs={};LS.set('ds',{});CUR=null;D=null;ensureClass();if(R3)R3.stop();
  $('#hint').innerHTML=prev?'<b>New round.</b> Your design has been reset. '+HINT0:HINT0;
  if(prev)updateIfNewer();
 }
@@ -1008,7 +1239,7 @@ function updateUI(){
  $$('#units button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===ST.units));
  const m=mission(),mk=missionKey(m);
  if(R3){const sd=shownDesign();R3.look(sd.look,sd.name);if(mk!==lastMKey){lastMKey=mk;R3.field(m);}
-  if(hostView()){const sh=shownEntry(),id=sh?sh.id+':'+JSON.stringify(sh.s.d)+mk:'';if(id!==lastShow){lastShow=id;if(sh)R3.fly(normDesign(sh.s.d),m,true);else R3.stop();}}
+  if(hostView()){const sh=shownEntry(),id=sh?sh.id+':'+JSON.stringify(sh.s.d)+mk:'';if(id!==lastShow){lastShow=id;if(sh)R3.fly(normDesign(sh.s.d,m.cls,m.pl),m,true);else R3.stop();}}
   else if(lastShow){lastShow='';R3.stop();}}
  syncCtl();
 }
@@ -1069,8 +1300,8 @@ async function boot(){
  onData();
 }
 R3=initR3();if(!R3)$('#noGL').style.display='grid';
-syncCtl();onData();boot();
-window.DES={ST,PERF,evaluate,mission,board,get D(){return D;},MX};
+syncCtl();setMode(!!ST.adv);onData();boot();
+window.DES={ST,PERF,JETM,KL,evaluate,mission,board,get D(){return D;},get CUR(){return CUR;}};
 </script>
 </body>
 </html>
